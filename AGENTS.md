@@ -1,8 +1,17 @@
 # Инструкции для агента
 
-- React/Vite находится в `apps/web`, NestJS — в `apps/api`, TypeSpec — в `contract`.
-- Установка, запуск, тесты и линтер описаны в [README.md](README.md). Перед коммитом запускай `mise run check`.
-- Используй Conventional Commits, например `feat: add meeting types` или `fix: handle booking conflicts`.
-- Меняй API в TypeSpec и регенерируй OpenAPI, SDK и серверный код. Бизнес-логика находится вне сгенерированных файлов.
-- Требования находятся в [SPECIFICATION.md](SPECIFICATION.md), решения — в [DECISIONS.md](DECISIONS.md). При пересмотре решения добавляй новую строку со ссылкой на исходный ID.
-- Сохраняй workflow Хекслета.
+React/Vite находится в `apps/web`, NestJS — в `apps/api`, контракт TypeSpec — в `contract`. В каркасе API реализует `GET /api/health`. Vite проксирует `/api` в NestJS, а Docker-контейнер обслуживает API и собранный фронтенд с одного адреса.
+
+## Команды
+
+- `mise run setup` — установить зависимости и Git-хуки после установки инструментов через mise.
+- `mise run dev` — запустить оба сервера. `mise daemons status` и `mise daemons stop` — проверить состояние и остановить их.
+- `mise run check` — регенерировать API и запустить линтеры, проверку типов и HTTP-дымовой тест. Это же вызывает GitHub Actions на каждый push.
+- `mise run generate`, `mise run lint`, `mise run typecheck`, `mise run test`, `mise run build` — отдельные задачи. Адреса и команды Docker есть в [README.md](README.md).
+
+## Правила
+
+- Меняй контракт в TypeSpec. Регенерируй OpenAPI, клиентский SDK и серверные маршруты. Подключай реализации через `apps/api/src/app.module.ts`. Каталоги `contract/generated` и `apps/*/src/generated` содержат результаты генерации и исключены из Git.
+- Используй Conventional Commits, например `feat: add meeting types` или `fix: handle booking conflicts`. Перед коммитом запускай `mise run check`.
+- Сверяй требования со [спецификацией](SPECIFICATION.md). При пересмотре решения добавляй строку в [журнал](DECISIONS.md) со ссылкой на исходный ID.
+- Сохраняй существующий workflow Хекслета.
