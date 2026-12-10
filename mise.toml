@@ -1,0 +1,45 @@
+[settings]
+experimental = true
+
+[tools]
+node = "24.13.0"
+"npm:npm" = "11.8.0"
+java = "temurin-21.0.8+9"
+hk = "2.16.0"
+pitchfork = "2.26.0"
+"github:jdx/jactionlint" = "2.6.0"
+
+[tasks.setup]
+run = ["npm ci", "hk install"]
+
+[tasks.generate]
+run = "npm run generate"
+
+[tasks.dev]
+depends = ["generate"]
+run = "mise daemons start api web"
+
+[tasks.build]
+run = "npm run build"
+
+[tasks.lint]
+run = "npm run lint"
+
+[tasks.typecheck]
+depends = ["generate"]
+run = "npm run typecheck"
+
+[tasks.test]
+depends = ["generate"]
+run = "npm test"
+
+[tasks.check]
+run = "npm run check"
+
+[daemons.api]
+run = "exec npm run dev -w apps/api"
+ready_port = 3000
+
+[daemons.web]
+run = "exec npm run dev -w apps/web"
+ready_port = 5173

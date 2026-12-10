@@ -1,0 +1,14 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color: #202935;
+  background: #f5f7fa;
+}
+
+main {
+  max-width: 40rem;
+  margin: 10vh auto;
+  padding: 2rem;
+  background: white;
+  border: 1px solid #dbe2ea;
+  border-radius: 1rem;
+}
