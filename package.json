@@ -9,7 +9,7 @@
     "build": "npm run generate && npm run build --workspaces",
     "lint": "oxlint apps && oxfmt --check apps && jactionlint .github/workflows/check.yml",
     "typecheck": "npm run typecheck --workspaces",
-    "test": "npm test -w apps/api",
+    "test": "npm test --workspaces",
     "check": "npm run generate && npm run lint && npm run typecheck && npm test"
   },
   "devDependencies": {
