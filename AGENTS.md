@@ -15,3 +15,20 @@ React/Vite находится в `apps/web`, NestJS — в `apps/api`, конт�
 - Используй Conventional Commits, например `feat: add meeting types` или `fix: handle booking conflicts`. Перед коммитом запускай `mise run check`.
 - Сверяй требования со [спецификацией](SPECIFICATION.md). При пересмотре решения добавляй строку в [журнал](DECISIONS.md) со ссылкой на исходный ID.
 - Сохраняй существующий workflow Хекслета.
+
+## Agent skills
+
+### Issue tracker
+
+Задачи ведутся в GitHub Issues.
+См. [issue-tracker.md](docs/agents/issue-tracker.md).
+
+### Triage labels
+
+Используются пять стандартных меток Matt Pocock.
+См. [triage-labels.md](docs/agents/triage-labels.md).
+
+### Domain docs
+
+Единый предметный контекст (single-context).
+См. [domain.md](docs/agents/domain.md).
