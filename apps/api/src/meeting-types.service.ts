@@ -10,6 +10,7 @@ import { withDatabase } from "./database";
 
 export const databasePath = Symbol("databasePath");
 export const owner = { name: "Александр Иванов", timeZone: "Europe/Moscow" };
+export const ownerWorkingHours = { open: "09:00:00", close: "18:00:00" };
 
 @Injectable()
 export class MeetingTypesService extends MeetingTypesApi {

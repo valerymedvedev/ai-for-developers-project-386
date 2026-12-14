@@ -87,6 +87,26 @@ it("при смене типа дата сохраняется, интервал
   expect(button(/17:30/).disabled).toBe(true);
   expect(screen.queryByText(/17:30–/)).toBeNull();
 });
+it("восстановленный старт сохраняет дату и время при выборе другого типа", async () => {
+  const start = Date.parse("2026-12-30T06:00:00Z");
+  sessionStorage.setItem(
+    "calendar.pendingBooking",
+    JSON.stringify({
+      key: "recovery-key",
+      meetingTypeId: short.id,
+      start,
+      guestName: "Лена",
+      guestEmail: "guest@example.org",
+    }),
+  );
+  server.use(http.get(endpoint, () => HttpResponse.json({ owner, meetingTypes: [short, long] })));
+  await open();
+  await screen.findByDisplayValue("guest@example.org");
+  fireEvent.click(button(/Консультация/));
+  await screen.findByRole("heading", { name: /30 декабря/ });
+  await screen.findByText(/Вы выбрали 09:00–10:00/);
+  expect(button("09:00").getAttribute("aria-pressed")).toBe("true");
+});
 function fill(day: ReturnType<typeof schedule>["days"][number]) {
   day.availableCount = 0;
   day.slots = day.slots.map(({ startAt }) => ({ startAt, status: "BUSY" }));
@@ -285,6 +305,33 @@ it("после удаления типа обновляет каталог и с
   fireEvent.click(button("Продолжить"));
   screen.getByDisplayValue(/Лена/);
 });
+it("после 404 доступности обновляет каталог и сохраняет введённые контакты", async () => {
+  server.use(http.get(endpoint, () => HttpResponse.json({ owner, meetingTypes: [short, long] })));
+  await open();
+  fireEvent.click(button(/Обсуждение/));
+  await screen.findByText("09:00");
+  fireEvent.click(button("09:00"));
+  fireEvent.click(button("Продолжить"));
+  fireEvent.change(screen.getByLabelText("Имя"), { target: { value: "Лена" } });
+  fireEvent.change(screen.getByLabelText("Email"), { target: { value: "guest@example.org" } });
+  server.use(
+    http.get(endpoint + "/long/availability", () =>
+      HttpResponse.json(
+        { code: "MEETING_TYPE_NOT_FOUND", message: "Тип не найден" },
+        { status: 404 },
+      ),
+    ),
+  );
+  fireEvent.click(button(/Консультация/));
+  await screen.findByText(/Тип встречи недоступен/);
+  await screen.findByText(short.name);
+  fireEvent.click(button(/Обсуждение/));
+  await screen.findByText("09:00");
+  fireEvent.click(button("09:00"));
+  fireEvent.click(button("Продолжить"));
+  expect(screen.getByDisplayValue("Лена")).toBeDefined();
+  expect(screen.getByDisplayValue("guest@example.org")).toBeDefined();
+});
 it("связывает ошибку сервера с полем email", async () => {
   await choose();
   server.use(
@@ -320,6 +367,40 @@ it("при недоступном сервисе повторяет подтве
   await screen.findByText("Повторить");
   expect(keys).toEqual([expect.any(String), keys[0]]);
 });
+it.each([
+  [500, HttpResponse.json({ message: "Ошибка" }, { status: 500 })],
+  [500, HttpResponse.json({ code: "SLOT_TAKEN", message: "Ошибка" }, { status: 500 })],
+  [502, HttpResponse.text("upstream failure", { status: 502 })],
+  [503, HttpResponse.json({ code: "NEW_SERVER_ERROR", message: "Ошибка" }, { status: 503 })],
+])(
+  "сохраняет ключ и повторяет тот же запрос после неизвестной ошибки %s",
+  async (_status, response) => {
+    await choose();
+    const keys: (string | null)[] = [];
+    server.use(
+      http.post("/api/bookings", ({ request }) => {
+        keys.push(request.headers.get("Idempotency-Key"));
+        return keys.length === 1
+          ? response
+          : HttpResponse.json(
+              {
+                id: 1,
+                meetingType: short,
+                startAt: "2026-12-30T06:00:00.000Z",
+                endAt: "2026-12-30T06:23:00.000Z",
+                guestName: "Лена",
+                guestEmail: "Guest@example.org",
+              },
+              { status: 201 },
+            );
+      }),
+    );
+    enter();
+    fireEvent.click(await screen.findByText("Повторить"));
+    await screen.findByText("Вы записаны на встречу");
+    expect(keys).toEqual([expect.any(String), keys[0]]);
+  },
+);
 it("после потери ответа восстанавливает форму и вручную повторяет тот же запрос даже при занятом слоте", async () => {
   const requests: unknown[] = [];
   const data = schedule();

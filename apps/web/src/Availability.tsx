@@ -6,24 +6,21 @@ import {
   type AvailabilityDay,
   type AvailabilityResponse,
 } from "./generated";
+import { ResponseError } from "./generated";
+import { formatCalendarDate, formatFullDate, formatMonth, formatTime } from "./time";
 
 const api = new AvailabilityApi(new Configuration({ basePath: "" }));
-const fullDate = new Intl.DateTimeFormat("ru", { day: "numeric", month: "long", year: "numeric" });
-const monthName = new Intl.DateTimeFormat("ru", { month: "long", year: "numeric" });
-export const clock = new Intl.DateTimeFormat("ru", {
-  timeZone: "Europe/Moscow",
-  hour: "2-digit",
-  minute: "2-digit",
-});
 
 function Month({
   days,
   day,
   onChoose,
+  timeZone,
 }: {
   days: AvailabilityDay[];
   day: AvailabilityDay;
   onChoose: (date: number) => void;
+  timeZone: string;
 }) {
   const [shown, setShown] = useState(day.date);
   const month = shown.getMonth(),
@@ -42,7 +39,7 @@ function Month({
         >
           ‹
         </button>
-        <h2>{monthName.format(shown)}</h2>
+        <h2>{formatMonth(shown, timeZone)}</h2>
         <button
           aria-label="Следующий месяц"
           disabled={last.getMonth() === month}
@@ -65,7 +62,8 @@ function Month({
               style={i === 0 ? { gridColumnStart: offset + 1 } : undefined}
               aria-pressed={item === day}
               aria-label={
-                fullDate.format(date) + (item ? ", свободных стартов " + item.availableCount : "")
+                formatFullDate(date, timeZone) +
+                (item ? ", свободных стартов " + item.availableCount : "")
               }
               onClick={() => onChoose(+date)}
             >
@@ -84,10 +82,18 @@ export function Availability({
   id,
   restored,
   children,
+  missingType,
+  timeZone,
 }: {
   id: string;
   restored?: PendingBooking;
-  children: (start: number, back: (notice?: string, resetDate?: boolean) => void) => ReactNode;
+  missingType: () => void;
+  timeZone: string;
+  children: (
+    start: number,
+    back: (notice?: string, resetDate?: boolean) => void,
+    timeZone: string,
+  ) => ReactNode;
 }) {
   const [recovery, setRecovery] = useState(restored);
   const [confirming, setConfirming] = useState(false);
@@ -99,6 +105,16 @@ export function Availability({
   const [response, setResponse] = useState<AvailabilityResponse>();
   useEffect(() => {
     if (recovery?.meetingTypeId === id) return;
+    const recoveredStart = recovery?.start;
+    const recoveredDate = recoveredStart
+      ? +new Date(formatCalendarDate(recoveredStart, timeZone) + "T00:00:00")
+      : undefined;
+    if (recoveredStart)
+      setSelection((previous) => ({
+        ...previous,
+        date: previous.date ?? recoveredDate,
+        start: previous.start ?? recoveredStart,
+      }));
     setRecovery(undefined);
     const controller = new AbortController();
     setConfirming(false);
@@ -108,41 +124,46 @@ export function Availability({
       (data) => {
         if (controller.signal.aborted) return;
         setSelection((previous) => {
-          const date = previous.date;
+          const date = previous.date ?? recoveredDate;
+          const requestedStart = previous.start ?? recoveredStart;
           const day =
             data.days.find((d) => +d.date === date) ??
             data.days.find((d) => d.availableCount > 0) ??
             data.days[0];
           const start = day.slots.find(
-            (s) => +s.startAt === previous.start && s.status === "AVAILABLE",
+            (s) => +s.startAt === requestedStart && s.status === "AVAILABLE",
           )?.startAt;
           if (start) return { date: +day.date, start: +start };
           return {
             date: +day.date,
-            notice: previous.start
+            notice: requestedStart
               ? "Выбранное время больше недоступно. Выберите другое."
               : previous.notice,
           };
         });
         setResponse(data);
       },
-      () => {
-        if (!controller.signal.aborted) setFailed(true);
+      (error) => {
+        if (controller.signal.aborted) return;
+        if (error instanceof ResponseError && error.response.status === 404) missingType();
+        else setFailed(true);
       },
     );
     return () => controller.abort();
-  }, [id, attempt, recovery]);
+  }, [id, attempt, recovery, timeZone, missingType]);
   function retry() {
     setAttempt((n) => n + 1);
   }
   if (recovery?.meetingTypeId === id)
-    return children(recovery.start, (notice, resetDate) => {
-      const date = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Moscow" }).format(
-        recovery.start,
-      );
-      setSelection({ date: resetDate ? undefined : +new Date(date + "T00:00:00"), notice });
-      setRecovery(undefined);
-    });
+    return children(
+      recovery.start,
+      (notice, resetDate) => {
+        const date = formatCalendarDate(recovery.start, timeZone);
+        setSelection({ date: resetDate ? undefined : +new Date(date + "T00:00:00"), notice });
+        setRecovery(undefined);
+      },
+      timeZone,
+    );
   if (failed)
     return (
       <div>
@@ -156,30 +177,34 @@ export function Availability({
   const { date, start, notice } = selection;
   const day = response.days.find((d) => +d.date === date)!;
   if (confirming && start)
-    return children(start, (message, resetDate) => {
-      setConfirming(false);
-      if (message) {
-        setSelection({ date: resetDate ? undefined : date, notice: message });
-        setResponse(undefined);
-        retry();
-      }
-    });
+    return children(
+      start,
+      (message, resetDate) => {
+        setConfirming(false);
+        if (message) {
+          setSelection({ date: resetDate ? undefined : date, notice: message });
+          setResponse(undefined);
+          retry();
+        }
+      },
+      response.timeZone,
+    );
   function chooseDate(date: number) {
     if (date !== selection.date) setSelection({ date });
     retry();
   }
   return (
     <>
-      <Month days={response.days} day={day} onChoose={chooseDate} />
+      <Month days={response.days} day={day} onChoose={chooseDate} timeZone={response.timeZone} />
       <section className="schedule">
-        <h2>{fullDate.format(day.date)}</h2>
+        <h2>{formatFullDate(day.date, response.timeZone)}</h2>
         <p>Московское время</p>
         {notice && <p role="status">{notice}</p>}
         {start && (
           <p role="status">
-            Вы выбрали {clock.format(start)}–
-            {clock.format(start + response.durationMinutes * 60000)}. Время пока свободно для других
-            гостей.
+            Вы выбрали {formatTime(start, response.timeZone)}–
+            {formatTime(start + response.durationMinutes * 60000, response.timeZone)}. Время пока
+            свободно для других гостей.
           </p>
         )}
         {!day.availableCount && (
@@ -199,17 +224,26 @@ export function Availability({
                   <span key={time} className="busy">
                     <span className="busy-label">Занято</span>{" "}
                     <span>
-                      {clock.format(time)}–{clock.format(block.endAt)}
+                      {formatTime(time, response.timeZone)}–
+                      {formatTime(block.endAt, response.timeZone)}
                     </span>
                   </span>
                 )
               );
             }
             if (slot.status === "INSUFFICIENT_TIME") {
-              const reason = slot.reason === "NEXT_BOOKING" ? "до следующей записи" : "до 18:00";
+              const finalSlot = day.slots[day.slots.length - 1];
+              const endOfDay = finalSlot
+                ? formatTime(
+                    +finalSlot.startAt + response.slotStepMinutes * 60000,
+                    response.timeZone,
+                  )
+                : "";
+              const reason =
+                slot.reason === "NEXT_BOOKING" ? "до следующей записи" : `до ${endOfDay}`;
               return (
                 <button key={time} disabled>
-                  {clock.format(time)}
+                  {formatTime(time, response.timeZone)}
                   <small>Не хватает времени {reason}</small>
                 </button>
               );
@@ -220,7 +254,7 @@ export function Availability({
                 aria-pressed={time === start}
                 onClick={() => setSelection({ date, start: time })}
               >
-                {clock.format(time)}
+                {formatTime(time, response.timeZone)}
               </button>
             );
           })}

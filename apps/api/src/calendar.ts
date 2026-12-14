@@ -1,5 +1,5 @@
 import type { AvailabilityDay, Slot } from "./generated/models";
-import { owner } from "./meeting-types.service";
+import { owner, ownerWorkingHours } from "./meeting-types.service";
 
 export const minute = 60_000;
 export const step = 15 * minute;
@@ -30,8 +30,8 @@ export function bookingWindow(now: number) {
     const zone = zoneOffset(midnightUTC);
     return {
       date,
-      open: Date.parse(date + "T09:00:00" + zone),
-      close: Date.parse(date + "T18:00:00" + zone),
+      open: Date.parse(date + "T" + ownerWorkingHours.open + zone),
+      close: Date.parse(date + "T" + ownerWorkingHours.close + zone),
     };
   });
 }

@@ -3,9 +3,9 @@ import "./planner.css";
 import type { Booking } from "./generated";
 import { GuestForm, MeetingDetails } from "./GuestForm";
 import { Availability } from "./Availability";
-import { useEffect, useState } from "react";
-import { listMeetingTypes, type CatalogResult } from "./api";
+import { useCallback, useState } from "react";
 import { OwnerPage } from "./OwnerPage";
+import { useMeetingTypes } from "./useMeetingTypes";
 
 export function App() {
   return (
@@ -83,27 +83,14 @@ function BookingPage() {
     guestEmail: retry?.guestEmail ?? "",
   });
   const [typeId, setTypeId] = useState<string | undefined>(retry?.meetingTypeId);
-  const [attempt, setAttempt] = useState(0);
-  const [result, setResult] = useState<CatalogResult>();
+  const { result, reload: refreshCatalog } = useMeetingTypes();
   const catalog = result?.status === "loaded" ? result.catalog : undefined;
   const type = catalog?.meetingTypes.find((t) => t.id === typeId);
-  useEffect(() => {
-    const controller = new AbortController();
-    listMeetingTypes(controller.signal).then((response) => {
-      if (!controller.signal.aborted) setResult(response);
-    });
-    return () => controller.abort();
-  }, [attempt]);
-
-  function refreshCatalog() {
-    setResult(undefined);
-    setAttempt((n) => n + 1);
-  }
-  function missingType() {
+  const missingType = useCallback(() => {
     setMissing(true);
     setTypeId(undefined);
     refreshCatalog();
-  }
+  }, [refreshCatalog]);
   if (booking && catalog)
     return (
       <main className="booking confirmation">
@@ -126,6 +113,7 @@ function BookingPage() {
             type={booking.meetingType}
             start={+booking.startAt}
             end={+booking.endAt}
+            timeZone={catalog.owner.timeZone}
           />
           <p>{booking.guestName}</p>
           <p>{booking.guestEmail}</p>
@@ -190,8 +178,13 @@ function BookingPage() {
         )}
       </section>
       {type && (
-        <Availability id={type.id} restored={retry}>
-          {(start, back) => (
+        <Availability
+          id={type.id}
+          restored={retry}
+          missingType={missingType}
+          timeZone={catalog?.owner.timeZone ?? "Europe/Moscow"}
+        >
+          {(start, back, timeZone) => (
             <GuestForm
               retry={retry}
               remember={remember}
@@ -200,6 +193,7 @@ function BookingPage() {
               setPending={setPending}
               onSuccess={setBooking}
               type={type}
+              timeZone={timeZone}
               start={start}
               back={back}
               contacts={contacts}

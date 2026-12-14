@@ -1,7 +1,8 @@
 import { Agenda } from "./Agenda";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useState } from "react";
 import type { CreateMeetingTypeRequest, MeetingType } from "./generated";
-import { createMeetingType, listMeetingTypes, type CatalogResult } from "./api";
+import { createMeetingType } from "./api";
+import { useMeetingTypes } from "./useMeetingTypes";
 import "./owner.css";
 
 export function OwnerPage() {
@@ -20,18 +21,9 @@ export function OwnerPage() {
 }
 
 function Types({ tabs }: { tabs: ReactNode }) {
-  const [attempt, setAttempt] = useState(0);
-  const [result, setResult] = useState<CatalogResult>();
+  const { result, setResult, reload } = useMeetingTypes();
   const [created, setCreated] = useState(false);
   const [editing, setEditing] = useState(false);
-  useEffect(() => {
-    const controller = new AbortController();
-    listMeetingTypes(controller.signal).then((response) => {
-      if (!controller.signal.aborted) setResult(response);
-    });
-    return () => controller.abort();
-  }, [attempt]);
-
   if (!result)
     return (
       <>
@@ -45,13 +37,7 @@ function Types({ tabs }: { tabs: ReactNode }) {
         {tabs}
         <div>
           <p role="alert">Не удалось загрузить типы встреч</p>
-          <button
-            className="action"
-            onClick={() => {
-              setResult(undefined);
-              setAttempt(attempt + 1);
-            }}
-          >
+          <button className="action" onClick={reload}>
             Повторить
           </button>
         </div>

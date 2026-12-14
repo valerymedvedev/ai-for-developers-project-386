@@ -7,9 +7,18 @@ import {
   Configuration,
   MeetingTypesApi,
   type MeetingTypesResponse,
+  type ApiError,
 } from "./generated";
 
 const api = new MeetingTypesApi(new Configuration({ basePath: "" }));
+
+async function parseApiError(error: unknown): Promise<ApiError | undefined> {
+  if (!(error instanceof ResponseError)) return undefined;
+  return error.response
+    .json()
+    .then(ApiErrorFromJSON)
+    .catch(() => undefined);
+}
 
 export type CatalogResult =
   | { status: "loaded"; catalog: MeetingTypesResponse }
@@ -33,10 +42,7 @@ export async function createMeetingType(createMeetingTypeRequest: CreateMeetingT
     if (error instanceof ResponseError && error.response.status === 409)
       return { status: "conflict" } as const;
     if (error instanceof ResponseError && error.response.status === 400) {
-      const details = await error.response
-        .json()
-        .then(ApiErrorFromJSON)
-        .catch(() => undefined);
+      const details = await parseApiError(error);
       if (details?.errors?.length) return { status: "invalid", errors: details.errors } as const;
     }
     return { status: "failed" } as const;
@@ -54,13 +60,11 @@ export async function createBooking(
       booking: await bookings.createBooking({ createBookingRequest, idempotencyKey }),
     } as const;
   } catch (error) {
-    const details =
-      error instanceof ResponseError
-        ? await error.response
-            .json()
-            .then(ApiErrorFromJSON)
-            .catch(() => undefined)
-        : undefined;
-    return { status: "failed", details } as const;
+    const details = await parseApiError(error);
+    return {
+      status: "failed",
+      details,
+      statusCode: error instanceof ResponseError ? error.response.status : undefined,
+    } as const;
   }
 }

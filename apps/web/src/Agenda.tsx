@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { BookingsApi, Configuration, type UpcomingBookingsResponse } from "./generated";
+import { formatCalendarDate, formatDay, formatTime } from "./time";
 
 const api = new BookingsApi(new Configuration({ basePath: "" }));
 
@@ -53,10 +54,6 @@ export function Agenda({ tabs }: { tabs: ReactNode }) {
 }
 
 const statusLabel = { past: "Прошедшая", current: "Текущая", future: "Будущая" };
-const timeZone = "Europe/Moscow";
-const date = new Intl.DateTimeFormat("sv-SE", { timeZone });
-const day = new Intl.DateTimeFormat("ru-RU", { timeZone, dateStyle: "full" });
-const time = new Intl.DateTimeFormat("ru-RU", { timeZone, timeStyle: "short" });
 
 function Meetings({ schedule }: { schedule: UpcomingBookingsResponse }) {
   const [now, setNow] = useState(() => schedule.serverTime.getTime());
@@ -77,12 +74,15 @@ function Meetings({ schedule }: { schedule: UpcomingBookingsResponse }) {
       document.removeEventListener("visibilitychange", sync);
     };
   }, [schedule]);
-  const today = date.format(now);
-  const visible = schedule.bookings.filter((booking) => date.format(booking.startAt) >= today);
+  const timeZone = schedule.owner.timeZone;
+  const today = formatCalendarDate(now, timeZone);
+  const visible = schedule.bookings.filter(
+    (booking) => formatCalendarDate(booking.startAt, timeZone) >= today,
+  );
   if (!visible.length) return <p>У вас пока нет встреч</p>;
   const groups = new Map<string, typeof visible>();
   for (const booking of visible) {
-    const label = day.format(booking.startAt);
+    const label = formatDay(booking.startAt, timeZone);
     const group = groups.get(label);
     if (group) group.push(booking);
     else groups.set(label, [booking]);
@@ -101,7 +101,7 @@ function Meetings({ schedule }: { schedule: UpcomingBookingsResponse }) {
           >
             <div className="interval">
               <strong>
-                {time.format(startAt)}–{time.format(endAt)}
+                {formatTime(startAt, timeZone)}–{formatTime(endAt, timeZone)}
               </strong>
               {state === "current" && <span>Сейчас</span>}
             </div>

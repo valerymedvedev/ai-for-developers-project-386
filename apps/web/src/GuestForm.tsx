@@ -1,22 +1,29 @@
 import type { PendingBooking } from "./pendingBooking";
 import { useState, type FormEvent } from "react";
-import { clock } from "./Availability";
+import { formatFullDate, formatTime } from "./time";
 import { createBooking } from "./api";
 import type { Booking, MeetingType } from "./generated";
 
 type Contacts = { guestName: string; guestEmail: string };
-const date = new Intl.DateTimeFormat("ru", { dateStyle: "long", timeZone: "Europe/Moscow" });
-
+function isFinalBookingError(statusCode: number | undefined, code: string | undefined) {
+  if (statusCode === 400)
+    return ["VALIDATION_ERROR", "DATE_OUT_OF_RANGE", "INVALID_START_TIME"].includes(code ?? "");
+  if (statusCode === 404) return code === "MEETING_TYPE_NOT_FOUND";
+  if (statusCode === 409) return ["SLOT_TAKEN", "IDEMPOTENCY_KEY_REUSED"].includes(code ?? "");
+  return false;
+}
 const emailPattern =
   /^[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*@(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/i;
 export function MeetingDetails({
   type,
   start,
   end,
+  timeZone,
 }: {
   type: MeetingType;
   start: number;
   end: number;
+  timeZone: string;
 }) {
   return (
     <>
@@ -24,7 +31,8 @@ export function MeetingDetails({
         {type.name} · {type.durationMinutes} мин
       </h2>
       <p>
-        {date.format(start)} · {clock.format(start)}–{clock.format(end)} по Москве
+        {formatFullDate(start, timeZone)} · {formatTime(start, timeZone)}–
+        {formatTime(end, timeZone)} по Москве
       </p>
     </>
   );
@@ -41,6 +49,7 @@ export function GuestForm({
   onSuccess,
   type,
   start,
+  timeZone,
   back,
   contacts,
   onChange,
@@ -53,6 +62,7 @@ export function GuestForm({
   onSuccess: (booking: Booking) => void;
   type: MeetingType;
   start: number;
+  timeZone: string;
   back: (notice?: string, resetDate?: boolean) => void;
   contacts: Contacts;
   onChange: (contacts: Contacts) => void;
@@ -87,11 +97,13 @@ export function GuestForm({
       key,
     );
     setPending(false);
+    if (result.status === "created") {
+      remember();
+      return onSuccess(result.booking);
+    }
     if (
       result.status === "failed" &&
-      (!result.details ||
-        result.details.code === "INTERNAL_ERROR" ||
-        result.details.code === "SERVICE_UNAVAILABLE")
+      !isFinalBookingError(result.statusCode, result.details?.code)
     ) {
       setMessage(
         result.details?.code === "SERVICE_UNAVAILABLE"
@@ -101,7 +113,6 @@ export function GuestForm({
       return;
     }
     remember();
-    if (result.status === "created") return onSuccess(result.booking);
     if (result.details?.code === "VALIDATION_ERROR") {
       const fields: Partial<Contacts> = {};
       for (const { field, message } of result.details.errors ?? []) {
@@ -122,7 +133,12 @@ export function GuestForm({
   }
   return (
     <section className="guest" ref={focusForm} tabIndex={-1} aria-label="Подтверждение записи">
-      <MeetingDetails type={type} start={start} end={start + type.durationMinutes * 60000} />
+      <MeetingDetails
+        type={type}
+        start={start}
+        end={start + type.durationMinutes * 60000}
+        timeZone={timeZone}
+      />
       <p className="warning">Имя и email будут публичными. Используйте вымышленные данные.</p>
       <form noValidate onSubmit={submit}>
         {(["guestName", "guestEmail"] as const).map((field) => (

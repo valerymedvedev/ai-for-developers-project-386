@@ -125,7 +125,32 @@ test("checks format, type, Moscow window and grid before storing a new key", asy
     expect(await book(400, { ...input, startAt: "2027-01-01T" + time + "Z" }, key)).toMatchObject({
       code: "INVALID_START_TIME",
     });
+  expect(await book(400, { ...input, startAt: "2027-01-01T07:00:00.0009Z" }, key)).toMatchObject({
+    code: "INVALID_START_TIME",
+  });
+  expect(
+    await book(
+      404,
+      {
+        ...input,
+        meetingTypeId: "missing",
+        startAt: "2027-01-01T07:00:00.0009Z",
+      },
+      key,
+    ),
+  ).toMatchObject({ code: "MEETING_TYPE_NOT_FOUND" });
+  expect(await book(400, { ...input, startAt: "2027-01-15T07:00:00.0009Z" }, key)).toMatchObject({
+    code: "DATE_OUT_OF_RANGE",
+  });
   await book(201, { ...input, startAt: "2027-01-14T14:00:00Z" }, key);
+});
+test("a replay with sub-millisecond precision cannot be rounded into the saved start", async () => {
+  const key = randomUUID();
+  await book(201, input, key);
+  expect(await book(409, { ...input, startAt: "2027-01-01T07:00:00.0009Z" }, key)).toMatchObject({
+    code: "IDEMPOTENCY_KEY_REUSED",
+  });
+  expect(count()).toBe(1);
 });
 const second = { ...input, meetingTypeId: "intro", startAt: "2027-01-01T07:30:00Z" };
 test("rejects overlapping bookings across different meeting types", async () => {

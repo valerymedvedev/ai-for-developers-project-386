@@ -64,7 +64,13 @@ export class BookingsService extends BookingsApi {
     return withDatabase(this.path, (db) => {
       db.exec("BEGIN IMMEDIATE");
       try {
-        const booking = confirmBooking(db, key.toLowerCase(), input, start);
+        const booking = confirmBooking(
+          db,
+          key.toLowerCase(),
+          input,
+          start,
+          hasSubMillisecondPrecision(input.startAt),
+        );
         db.exec("COMMIT");
         return booking;
       } catch (error) {
@@ -75,11 +81,17 @@ export class BookingsService extends BookingsApi {
   }
 }
 
+function hasSubMillisecondPrecision(value: string): boolean {
+  const fraction = value.match(/\.(\d+)(?=Z|[+-]\d{2}:?\d{2}$)/i)?.[1];
+  return Boolean(fraction && fraction.length > 3 && /[1-9]/.test(fraction.slice(3)));
+}
+
 function confirmBooking(
   db: DatabaseSync,
   key: string,
   input: CreateBookingRequest,
   start: number,
+  subMillisecondPrecision: boolean,
 ): Booking {
   const { meetingTypeId, guestName, guestEmail } = input;
   const previous = db
@@ -91,6 +103,7 @@ function confirmBooking(
     previous &&
     (previous.meeting_type_id !== meetingTypeId ||
       previous.start_at !== start ||
+      subMillisecondPrecision ||
       previous.guest_name !== guestName ||
       previous.guest_email !== guestEmail)
   ) {
@@ -123,7 +136,12 @@ function confirmBooking(
       message: "Дата вне окна записи",
     } satisfies ApiError);
   const end = start + meetingType.durationMinutes * minute;
-  if (start < day.open || (start - day.open) % step !== 0 || end > day.close)
+  if (
+    subMillisecondPrecision ||
+    start < day.open ||
+    (start - day.open) % step !== 0 ||
+    end > day.close
+  )
     throw new BadRequestException({
       code: "INVALID_START_TIME",
       message: "Выберите другое время начала",
