@@ -52,4 +52,13 @@ run = "bash scripts/test-e2e.sh"
 run = "bash scripts/test-docker.sh"
 
 [tasks.check-all]
-run = ["mise run check", "mise run test-e2e", "mise run test-docker"]
+run = """
+set -e
+case "${CALENDAR_CHECK_STAGE:-all}" in
+  all) mise run check && mise run test-e2e && mise run test-docker ;;
+  check) mise run check ;;
+  e2e) mise run test-e2e ;;
+  docker) mise run test-docker ;;
+  *) echo "Unknown CALENDAR_CHECK_STAGE" >&2; exit 2 ;;
+esac
+"""

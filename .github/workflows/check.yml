@@ -25,7 +25,9 @@ jobs:
       - run: mise exec -- npm ci
       - name: Run checks
         shell: bash
-        run: mise run check 2>&1 | tee "${RUNNER_TEMP}/application-check.log"
+        env:
+          CALENDAR_CHECK_STAGE: check
+        run: mise run check-all 2>&1 | tee "${RUNNER_TEMP}/application-check.log"
       - name: Save failed check output
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -49,14 +51,20 @@ jobs:
           cache: false
       - run: mise exec -- npm ci
       - run: mise exec -- npx playwright install --with-deps chromium
-      - run: mise run test-e2e
+      - name: Run e2e
+        shell: bash
+        env:
+          CALENDAR_CHECK_STAGE: e2e
+        run: mise run check-all 2>&1 | tee "${RUNNER_TEMP}/e2e.log"
       - name: Save e2e diagnostics
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: e2e-diagnostics
           path: |
+            ${{ runner.temp }}/e2e.log
             playwright-report/index.html
+            playwright-report/data/*.md
             playwright-report/data/*.png
             playwright-report/data/*.zip
             playwright-report/trace/**
@@ -81,12 +89,18 @@ jobs:
           version: 2026.10.5
           cache: false
       - run: mise exec -- npm ci
-      - run: mise run test-docker
+      - name: Run docker
+        shell: bash
+        env:
+          CALENDAR_CHECK_STAGE: docker
+        run: mise run check-all 2>&1 | tee "${RUNNER_TEMP}/docker.log"
       - name: Save docker diagnostics
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: docker-diagnostics
-          path: docker.log
+          path: |
+            ${{ runner.temp }}/docker.log
+            docker.log
           if-no-files-found: ignore
           retention-days: 3

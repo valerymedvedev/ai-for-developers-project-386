@@ -8,7 +8,7 @@ React/Vite находится в `apps/web`, NestJS — в `apps/api`, конт�
 - `mise run dev` — запустить оба сервера. `mise daemons status` и `mise daemons stop` — проверить состояние и остановить их.
 - `mise run check` — регенерировать API и запустить линтеры, проверку типов и тесты компонентов, SQLite, HTTP и контракта.
 - `mise run test-e2e` — собрать приложение и проверить его в Chromium. Сначала выполни `mise exec -- npx playwright install chromium`.
-- `mise run test-docker` — проверить образ и сохранность каталога на изолированном томе. `mise run check-all` — выполнить check, test-e2e и test-docker последовательно. В GitHub Actions на push и pull_request после check запускаются параллельно e2e и docker.
+- `mise run test-docker` — проверить образ и сохранность типа и записи на изолированном томе, идемпотентный повтор и демоданные на новом томе. `mise run check-all` — выполнить check, test-e2e и test-docker последовательно. В GitHub Actions на push и pull_request после check запускаются параллельно e2e и docker.
 - `mise run generate`, `mise run lint`, `mise run typecheck`, `mise run test`, `mise run build` — отдельные задачи. Адреса и команды Docker есть в [README.md](README.md).
 
 ## Правила

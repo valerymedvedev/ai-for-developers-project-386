@@ -25,11 +25,13 @@ mise run dev
 | `mise run test` | Компоненты, SQLite, HTTP и контракт |
 | `mise run check` | Генерация, линтеры, проверка типов и тесты |
 | `mise run build` | Сборка приложений |
-| `mise run test-e2e` | Сборка и Playwright на временной SQLite |
-| `mise run test-docker` | Сборка образа, HTTP и сохранность каталога после пересоздания контейнера |
+| `mise run test-e2e` | Сборка и Playwright с отдельным сервером и временной SQLite для каждого теста |
+| `mise run test-docker` | Сборка без кеша, HTTP, сохранность типа и записи после пересоздания контейнера, повтор и проверка нового тома |
 | `mise run check-all` | Последовательно check, test-e2e и test-docker |
 
-Перед первым браузерным тестом выполните `mise exec -- npx playwright install chromium`. Для установленного Google Chrome можно использовать `PLAYWRIGHT_CHANNEL=chrome mise run test-e2e`. В GitHub Actions на push и pull_request после check параллельно запускаются e2e и docker.
+Перед первым браузерным тестом выполните `mise exec -- npx playwright install chromium`. Для установленного Google Chrome можно использовать `PLAYWRIGHT_CHANNEL=chrome mise run test-e2e`. Для полного запуска после установки зависимостей и Chromium запустите Docker с Compose и выполните `mise run check-all`. Рабочая база и том приложения не используются.
+
+В GitHub Actions на push и pull_request каждое задание устанавливает зависимости и вызывает `mise run check-all` с переменной `CALENDAR_CHECK_STAGE`. После успешного `check` параллельно запускаются `e2e` и `docker`. При сбое на три дня сохраняются журналы соответствующего задания, для браузерных тестов также HTML-отчёт, снимки и trace.
 
 [Каталог](http://localhost:5173/booking) использует [GET /api/meeting-types](http://127.0.0.1:3000/api/meeting-types). После выбора типа календарь загружает [доступность](http://127.0.0.1:3000/api/meeting-types/consultation/availability) за 14 дней, начиная с завтрашнего дня по Москве. Данные обновляются при выборе даты или типа. Запросы можно выполнить в [Swagger UI](http://127.0.0.1:3000/api/docs). [OpenAPI JSON](http://127.0.0.1:3000/api/openapi.json) генерируется из `contract/main.tsp`. При отсутствии или повреждении схемы выполните `mise run generate` и перезапустите сервер.
 
