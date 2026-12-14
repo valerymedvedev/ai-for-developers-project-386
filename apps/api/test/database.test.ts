@@ -76,3 +76,14 @@ test("reopening preserves changes, constraints and connection settings", () => {
     rmSync(dir, { recursive: true });
   }
 });
+
+test.each(["id", "name"])("meeting types reject whitespace-only %s", (field) => {
+  const db = new DatabaseSync(":memory:");
+  try {
+    initialize(db);
+    const update = db.prepare(`UPDATE meeting_types SET ${field}=? WHERE id='intro'`);
+    expect(() => update.run(" \t\n\u00a0")).toThrow(/CHECK/);
+  } finally {
+    db.close();
+  }
+});

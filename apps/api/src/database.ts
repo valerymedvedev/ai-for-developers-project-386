@@ -20,6 +20,10 @@ export function withDatabase<T>(path: string, action: (db: DatabaseSync) => T) {
   }
 }
 
+// SQLite trim defaults to spaces only. Match JavaScript String.trim whitespace.
+const whitespace =
+  "char(9,10,11,12,13,32,160,5760,8192,8193,8194,8195,8196,8197,8198,8199,8200,8201,8202,8232,8233,8239,8287,12288,65279)";
+
 export function initialize(db: DatabaseSync) {
   db.exec("PRAGMA journal_mode=WAL; BEGIN IMMEDIATE");
   try {
@@ -27,8 +31,8 @@ export function initialize(db: DatabaseSync) {
       .prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='meeting_types'")
       .get();
     db.exec(`CREATE TABLE IF NOT EXISTS meeting_types (
-      id TEXT PRIMARY KEY CHECK(length(id) BETWEEN 1 AND 64 AND trim(id) <> ''),
-      name TEXT NOT NULL CHECK(length(name) BETWEEN 1 AND 100 AND trim(name) <> ''),
+      id TEXT PRIMARY KEY CHECK(length(id) BETWEEN 1 AND 64 AND trim(id, ${whitespace}) <> ''),
+      name TEXT NOT NULL CHECK(length(name) BETWEEN 1 AND 100 AND trim(name, ${whitespace}) <> ''),
       description TEXT CHECK(length(description)<=1000),
       duration_minutes INTEGER NOT NULL CHECK(duration_minutes BETWEEN 15 AND 120),
       created_at INTEGER NOT NULL

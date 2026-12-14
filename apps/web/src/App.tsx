@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
-import { listMeetingTypes } from "./api";
-import type { MeetingTypesResponse } from "./generated";
+import { listMeetingTypes, type CatalogResult } from "./api";
 export function App() {
   return (
     <>
@@ -58,15 +57,13 @@ function HomePage() {
 
 function BookingPage() {
   const [attempt, setAttempt] = useState(0);
-  const [failed, setFailed] = useState(false);
-  const [catalog, setCatalog] = useState<MeetingTypesResponse>();
+  const [result, setResult] = useState<CatalogResult>();
+  const catalog = result?.status === "loaded" ? result.catalog : undefined;
   useEffect(() => {
     const controller = new AbortController();
-    listMeetingTypes(controller.signal)
-      .then(setCatalog)
-      .catch(() => {
-        if (!controller.signal.aborted) setFailed(true);
-      });
+    listMeetingTypes(controller.signal).then((response) => {
+      if (!controller.signal.aborted) setResult(response);
+    });
     return () => controller.abort();
   }, [attempt]);
 
@@ -80,13 +77,13 @@ function BookingPage() {
         </a>
       </div>
       <section aria-label="Типы встреч">
-        {failed ? (
+        {result?.status === "failed" ? (
           <>
             <p role="alert">Не удалось загрузить типы встреч</p>
             <button
               className="action"
               onClick={() => {
-                setFailed(false);
+                setResult(undefined);
                 setAttempt(attempt + 1);
               }}
             >
