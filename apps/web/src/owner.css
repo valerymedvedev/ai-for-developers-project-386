@@ -1,0 +1,98 @@
+header nav {
+  gap: clamp(14px, 3vw, 40px);
+}
+header .brand {
+  margin-right: auto;
+}
+@media (max-width: 420px) {
+  header nav {
+    font-size: 13px;
+    gap: 10px;
+  }
+  header .brand {
+    gap: 5px;
+    font-size: 15px;
+  }
+  header svg {
+    width: 21px;
+  }
+}
+.owner {
+  align-items: start;
+  overflow-wrap: anywhere;
+  padding-block: clamp(32px, 5vw, 76px);
+}
+.owner h1 {
+  font-size: clamp(36px, 4.4vw, 62px);
+}
+.owner-tab {
+  display: inline-block;
+  border-bottom: 2px solid #106658;
+  padding-block: 10px;
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+.owner h2 {
+  margin-bottom: 6px;
+}
+.owner section p,
+.owner p[role] {
+  margin: 8px 0 0;
+  white-space: pre-wrap;
+}
+.owner code {
+  font-size: 14px;
+}
+.owner fieldset {
+  margin: 0;
+  padding: 0;
+  border: none;
+  min-width: 0;
+}
+.owner label {
+  display: block;
+  margin: 14px 0 5px;
+  font-weight: 600;
+}
+.owner input,
+.owner textarea {
+  display: block;
+  width: 100%;
+  border: 1px solid #72948b;
+  background: #fffef9;
+  color: inherit;
+  border-radius: 8px;
+  padding: 10px 12px;
+  font: inherit;
+  resize: vertical;
+  accent-color: #106658;
+}
+.owner :focus-visible {
+  outline: 3px solid #106658;
+  outline-offset: 3px;
+}
+.owner [aria-invalid="true"] {
+  border-color: #982e28;
+}
+.owner p[role="alert"] {
+  font-size: 15px;
+  color: #982e28;
+}
+.owner .form-actions {
+  display: flex;
+  gap: 16px;
+  align-items: baseline;
+}
+.owner button:not(.action) {
+  padding: 12px 4px;
+  border: none;
+  color: #106658;
+  font: inherit;
+  background: transparent;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.owner fieldset:disabled {
+  opacity: 0.65;
+}

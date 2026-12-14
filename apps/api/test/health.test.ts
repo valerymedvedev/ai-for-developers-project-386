@@ -117,3 +117,97 @@ test("malformed JSON on a catalog request returns a validation error", async () 
   expect(body).toEqual({ code: "VALIDATION_ERROR", message: "Проверьте данные запроса" });
   expect(validator.validateResponse(body, "listMeetingTypes", 400).valid).toBe(true);
 });
+
+async function postType(input: unknown, status: number) {
+  const res = await fetch(basePath + "/api/meeting-types", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  expect(res.status).toBe(status);
+  expect(res.headers.get("Content-Type")).toMatch(/^application\/json/);
+  const body = await res.json();
+  expect(validator.validateResponse(body, "createMeetingType", status).valid).toBe(true);
+  return body;
+}
+
+test("creates a normalized meeting type visible on a new connection", async () => {
+  const result = await postType(
+    { id: "  abc-1 ", name: " Знакомство ", description: " текст ", durationMinutes: 37 },
+    201,
+  );
+  expect(result).toStrictEqual({
+    id: "abc-1",
+    name: "Знакомство",
+    description: "текст",
+    durationMinutes: 37,
+  });
+  const api = new MeetingTypesApi(new Configuration({ basePath }));
+  expect((await api.listMeetingTypes()).meetingTypes.at(-1)).toEqual(result);
+});
+
+const validType = { id: "a", name: "Разговор", durationMinutes: 15 };
+test.each([
+  ["id", "A"],
+  ["id", "a--b"],
+  ["id", "-a"],
+  ["id", "a-"],
+  ["id", "a".repeat(65)],
+  ["name", "  "],
+  ["name", "я".repeat(101)],
+  ["name", null],
+  ["description", null],
+  ["description", "я".repeat(1001)],
+  ["durationMinutes", 14],
+  ["durationMinutes", 121],
+  ["durationMinutes", 15.5],
+  ["durationMinutes", "37"],
+  ["createdAt", 123],
+] as const)("rejects invalid meeting type field %s, case %#", async (field, value) => {
+  const result = await postType({ ...validType, [field]: value }, 400);
+  expect(result).toMatchObject({
+    code: "VALIDATION_ERROR",
+    errors: expect.arrayContaining([
+      expect.objectContaining({ field, message: expect.any(String) }),
+    ]),
+  });
+});
+
+test("reusing a trimmed id leaves the original intact, duplicate names remain valid", async () => {
+  expect(await postType({ ...validType, description: "  " }, 201)).toStrictEqual(validType);
+  expect(await postType({ ...validType, id: " a ", name: "Изменено" }, 409)).toMatchObject({
+    code: "MEETING_TYPE_ID_TAKEN",
+  });
+  const longest = {
+    ...validType,
+    id: "a".repeat(64),
+    durationMinutes: 120,
+    description: "🙂".repeat(1000),
+  };
+  expect(await postType(longest, 201)).toStrictEqual(longest);
+  const api = new MeetingTypesApi(new Configuration({ basePath }));
+  expect((await api.listMeetingTypes()).meetingTypes.slice(-2)).toEqual([validType, longest]);
+});
+
+test("reports all missing meeting type fields together", async () => {
+  const result = await postType({}, 400);
+  expect(result.errors).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ field: "id" }),
+      expect.objectContaining({ field: "name" }),
+      expect.objectContaining({ field: "durationMinutes" }),
+    ]),
+  );
+});
+
+test("a locked catalog can be retried after the writer releases SQLite", async () => {
+  const db = new DatabaseSync(path);
+  const input = { ...validType, id: "retry" };
+  try {
+    db.exec("BEGIN IMMEDIATE");
+    expect(await postType(input, 503)).toMatchObject({ code: "SERVICE_UNAVAILABLE" });
+  } finally {
+    db.close();
+  }
+  expect(await postType(input, 201)).toEqual(input);
+});

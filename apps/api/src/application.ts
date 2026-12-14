@@ -40,7 +40,7 @@ async function loadContract(file: string) {
     const validator = new OpenAPIBackend({
       definition: structuredClone(document),
       strict: true,
-      ajvOpts: { coerceTypes: false, removeAdditional: false },
+      ajvOpts: { allErrors: true, coerceTypes: false, removeAdditional: false },
     });
     await validator.init();
     return { document, validator };
@@ -61,8 +61,39 @@ export async function createApplication(
     canActivate(context) {
       const request = context.switchToHttp().getRequest<Request>();
       const operation = validator.matchOperation(request);
-      if (operation && !validator.validateRequest(request, operation).valid) {
-        throw new BadRequestException();
+      if (
+        operation?.operationId === "createMeetingType" &&
+        request.body &&
+        typeof request.body === "object" &&
+        !Array.isArray(request.body)
+      ) {
+        for (const field of ["id", "name", "description"]) {
+          const value = request.body[field];
+          if (typeof value === "string") request.body[field] = value.trim();
+        }
+        if (request.body.description === "") delete request.body.description;
+      }
+      if (!operation) return true;
+      const result = validator.validateRequest(request, operation);
+      if (!result.valid) {
+        const errors = result.errors?.map(({ instancePath, params }) => {
+          const field =
+            params.missingProperty ??
+            instancePath.split("/").at(-1)?.replaceAll("~1", "/").replaceAll("~0", "~") ??
+            "body";
+          return {
+            field,
+            message:
+              field === "id"
+                ? "Используйте строчные латинские буквы, цифры и одиночные дефисы между ними (1–64 символа)"
+                : "Проверьте значение поля",
+          };
+        });
+        throw new BadRequestException({
+          code: "VALIDATION_ERROR",
+          message: "Проверьте данные запроса",
+          errors,
+        } satisfies ApiError);
       }
       return true;
     },

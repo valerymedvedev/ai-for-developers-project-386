@@ -21,7 +21,6 @@ trap "exit 130" INT TERM
 "${compose[@]}" exec -T app node --input-type=module <<'JS'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { DatabaseSync } from 'node:sqlite'
 
 async function get(path) {
   const response = await fetch('http://127.0.0.1:3000' + path)
@@ -30,7 +29,7 @@ async function get(path) {
 }
 
 assert.equal((await (await get('/api/health')).json()).status, 'ok')
-for (const path of ['/', '/booking']) {
+for (const path of ['/', '/booking', '/owner']) {
   assert.match(await (await get(path)).text(), /id="root"/)
 }
 assert.match(await (await get('/api/docs')).text(), /swagger-ui/i)
@@ -39,10 +38,14 @@ assert.deepEqual(await (await get('/api/openapi.json')).json(), schema)
 const { meetingTypes } = await (await get('/api/meeting-types')).json()
 assert.deepEqual(meetingTypes.map(type => type.id), ['intro', 'consultation'])
 
-// До появления POST помечаем демотип в изолированном томе.
-const db = new DatabaseSync(process.env.DATABASE_PATH)
-db.prepare("UPDATE meeting_types SET description = ? WHERE id = 'intro'").run('Сохранено')
-db.close()
+const type = { id: 'review', name: 'Разбор', durationMinutes: 37 }
+const created = await fetch('http://127.0.0.1:3000/api/meeting-types', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(type),
+})
+assert.equal(created.status, 201)
+assert.deepEqual(await created.json(), type)
 JS
 
 "${compose[@]}" up -d --force-recreate --wait --wait-timeout 60
@@ -51,6 +54,6 @@ import assert from 'node:assert/strict'
 const response = await fetch('http://127.0.0.1:3000/api/meeting-types')
 assert.equal(response.status, 200)
 const { meetingTypes } = await response.json()
-assert.deepEqual(meetingTypes.map(type => type.id), ['intro', 'consultation'])
-assert.equal(meetingTypes[0].description, 'Сохранено')
+assert.deepEqual(meetingTypes.map(type => type.id), ['intro', 'consultation', 'review'])
+assert.deepEqual(meetingTypes[2], { id: 'review', name: 'Разбор', durationMinutes: 37 })
 JS

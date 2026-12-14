@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { listMeetingTypes, type CatalogResult } from "./api";
+import { OwnerPage } from "./OwnerPage";
+
 export function App() {
   return (
     <>
@@ -21,10 +23,17 @@ export function App() {
             </svg>
             Calendar
           </a>
+          <a href="/owner">Владельцу</a>
           <a href="/booking">Записаться</a>
         </nav>
       </header>
-      {window.location.pathname === "/booking" ? <BookingPage /> : <HomePage />}
+      {window.location.pathname === "/owner" ? (
+        <OwnerPage />
+      ) : window.location.pathname === "/booking" ? (
+        <BookingPage />
+      ) : (
+        <HomePage />
+      )}
     </>
   );
 }

@@ -87,3 +87,104 @@ it.each([
   await screen.findByText(owner.name);
   expect(screen.queryByRole("alert")).toBeNull();
 });
+
+async function openTypeForm() {
+  window.history.replaceState(null, "", "/owner");
+  render(<App />);
+  await screen.findByText(owner.name);
+  fireEvent.click(screen.getByRole("button", { name: "Создать тип встречи" }));
+}
+
+it("владелец видит каталог, может отменить создание и получает новый UUID", async () => {
+  await openTypeForm();
+  screen.getByText("secret");
+  screen.getByText("Обсудим дизайн");
+  const id = screen.getByLabelText("Идентификатор") as HTMLInputElement;
+  expect(id.value).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  fireEvent.click(screen.getByText("Отмена"));
+  expect(screen.queryByLabelText("Идентификатор")).toBeNull();
+  fireEvent.click(screen.getByText("Создать тип встречи"));
+  expect(screen.queryByDisplayValue(id.value)).toBeNull();
+});
+
+function fill(label: string, value: string) {
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+}
+it("отправляет один нормализованный тип и добавляет его в конец каталога", async () => {
+  const inputs: unknown[] = [];
+  server.use(
+    http.post(endpoint, async ({ request }) => {
+      const type = await request.json();
+      inputs.push(type);
+      return HttpResponse.json(type, { status: 201 });
+    }),
+  );
+  await openTypeForm();
+  fill("Идентификатор", " a-1 ");
+  fill("Название", " Интервью ");
+  fill("Описание", "   ");
+  fill("Длительность, мин", "37");
+  const submit = screen.getByRole("button", { name: "Создать" });
+  fireEvent.click(submit);
+  fireEvent.click(submit);
+  await screen.findByText("Тип встречи создан");
+  expect(inputs).toEqual([{ id: "a-1", name: "Интервью", durationMinutes: 37 }]);
+  expect(screen.queryByLabelText("Название")).toBeNull();
+  expect(screen.getAllByRole("listitem").at(-1)?.textContent).toContain("a-1");
+});
+
+it("при конфликте сохраняет все поля и меняет id только по просьбе владельца", async () => {
+  server.use(
+    http.post(endpoint, () =>
+      HttpResponse.json(
+        { code: "MEETING_TYPE_ID_TAKEN", message: "Этот идентификатор уже занят" },
+        { status: 409 },
+      ),
+    ),
+  );
+  await openTypeForm();
+  fill("Идентификатор", "secret");
+  fill("Название", "Демо");
+  fill("Описание", "Новая версия");
+  fill("Длительность, мин", "37");
+  fireEvent.click(screen.getByText("Создать"));
+  await screen.findByText("Этот идентификатор уже занят");
+  screen.getByDisplayValue("secret");
+  fireEvent.click(screen.getByText("Сгенерировать новый id"));
+  expect(screen.queryByDisplayValue("secret")).toBeNull();
+  for (const value of ["Демо", "Новая версия", "37"]) screen.getByDisplayValue(value);
+});
+
+it("проверяет поля до запроса, показывает ошибку сервера у поля", async () => {
+  let count = 0;
+  server.use(
+    http.post(endpoint, () => {
+      count++;
+      return HttpResponse.json(
+        {
+          code: "VALIDATION_ERROR",
+          message: "Проверьте данные запроса",
+          errors: [{ field: "name", message: "Проверьте значение поля" }],
+        },
+        { status: 400 },
+      );
+    }),
+  );
+  await openTypeForm();
+  fill("Идентификатор", "BAD-id");
+  fill("Название", " ");
+  fill("Описание", "🙂".repeat(1001));
+  fill("Длительность, мин", "37.5");
+  fireEvent.click(screen.getByText("Создать"));
+  expect(screen.getAllByRole("alert")).toHaveLength(4);
+  screen.getByText(/строчные латинские/);
+  expect(count).toBe(0);
+  fill("Идентификатор", "new");
+  fill("Название", "Обзор");
+  fill("Описание", "🙂".repeat(1000));
+  fill("Длительность, мин", "37");
+  fireEvent.click(screen.getByText("Создать"));
+  const error = await screen.findByText("Проверьте значение поля");
+  expect(screen.getByLabelText("Название").getAttribute("aria-describedby")).toBe(error.id);
+  screen.getByDisplayValue("Обзор");
+});

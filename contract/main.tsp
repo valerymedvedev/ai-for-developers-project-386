@@ -37,6 +37,7 @@ model MeetingTypesResponse {
 
 enum ErrorCode {
   VALIDATION_ERROR,
+  MEETING_TYPE_ID_TAKEN,
   INTERNAL_ERROR,
   SERVICE_UNAVAILABLE,
 }
@@ -62,3 +63,15 @@ model Failure<Status extends int32> {
 @get
 @route("/api/meeting-types")
 op listMeetingTypes(): MeetingTypesResponse | Failure<400> | Failure<500> | Failure<503>;
+
+model CreateMeetingTypeRequest {
+  ...MeetingType;
+}
+
+@tag("MeetingTypes")
+@post
+@route("/api/meeting-types")
+op createMeetingType(@body input: CreateMeetingTypeRequest): {
+  @statusCode status: 201;
+  @body result: MeetingType;
+} | Failure<400> | Failure<409> | Failure<500> | Failure<503>;
