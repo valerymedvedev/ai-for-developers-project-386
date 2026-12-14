@@ -10,6 +10,8 @@ COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
 RUN npm ci
 COPY openapitools.json ./
+COPY scripts/openapi-generator.mjs scripts/
+RUN npm run pregenerate
 COPY contract ./contract
 COPY apps ./apps
 RUN npm run build && npm prune --omit=dev && mkdir -p apps/api/node_modules
