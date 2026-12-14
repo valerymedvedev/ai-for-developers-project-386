@@ -71,13 +71,17 @@ test("creates a booking with exact end and normalized contacts", async () => {
     guestEmail: "Guest@example.com",
   });
 });
-test("replays by instant after midnight and checks changed data before type or date", async () => {
+test("replays by instant after restart and midnight and checks changed data before type or date", async () => {
   const key = randomUUID();
   const original = await book(201, input, key);
+  await app.close();
+  app = await createApplication(path);
+  await app.listen(0, "127.0.0.1");
   jest.spyOn(Date, "now").mockReturnValue(Date.parse("2026-12-31T21:00Z"));
   expect(
     await book(201, { ...input, guestName: " Гость ", startAt: "2027-01-01T10:00:00+03:00" }, key),
   ).toEqual(original);
+  expect(count()).toBe(1);
   for (const change of [
     { meetingTypeId: "missing" },
     { guestName: "гость" },

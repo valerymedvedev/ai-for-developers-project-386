@@ -1,3 +1,4 @@
+import type { PendingBooking } from "./pendingBooking";
 import { type ReactNode, useEffect, useState } from "react";
 import {
   AvailabilityApi,
@@ -81,11 +82,14 @@ function Month({
 
 export function Availability({
   id,
+  restored,
   children,
 }: {
   id: string;
+  restored?: PendingBooking;
   children: (start: number, back: (notice?: string, resetDate?: boolean) => void) => ReactNode;
 }) {
+  const [recovery, setRecovery] = useState(restored);
   const [confirming, setConfirming] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [failed, setFailed] = useState(false);
@@ -94,6 +98,8 @@ export function Availability({
   );
   const [response, setResponse] = useState<AvailabilityResponse>();
   useEffect(() => {
+    if (recovery?.meetingTypeId === id) return;
+    setRecovery(undefined);
     const controller = new AbortController();
     setConfirming(false);
     setFailed(false);
@@ -125,10 +131,18 @@ export function Availability({
       },
     );
     return () => controller.abort();
-  }, [id, attempt]);
+  }, [id, attempt, recovery]);
   function retry() {
     setAttempt((n) => n + 1);
   }
+  if (recovery?.meetingTypeId === id)
+    return children(recovery.start, (notice, resetDate) => {
+      const date = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Moscow" }).format(
+        recovery.start,
+      );
+      setSelection({ date: resetDate ? undefined : +new Date(date + "T00:00:00"), notice });
+      setRecovery(undefined);
+    });
   if (failed)
     return (
       <div>

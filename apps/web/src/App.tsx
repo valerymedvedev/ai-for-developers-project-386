@@ -1,3 +1,4 @@
+import { restoreBooking, saveBooking, type PendingBooking } from "./pendingBooking";
 import "./planner.css";
 import type { Booking } from "./generated";
 import { GuestForm, MeetingDetails } from "./GuestForm";
@@ -72,8 +73,16 @@ function BookingPage() {
   const [missing, setMissing] = useState(false);
   const [pending, setPending] = useState(false);
   const [booking, setBooking] = useState<Booking>();
-  const [contacts, setContacts] = useState({ guestName: "", guestEmail: "" });
-  const [typeId, setTypeId] = useState<string>();
+  const [retry, setRetry] = useState(restoreBooking);
+  function remember(operation?: PendingBooking) {
+    saveBooking(operation);
+    setRetry(operation);
+  }
+  const [contacts, setContacts] = useState({
+    guestName: retry?.guestName ?? "",
+    guestEmail: retry?.guestEmail ?? "",
+  });
+  const [typeId, setTypeId] = useState<string | undefined>(retry?.meetingTypeId);
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<CatalogResult>();
   const catalog = result?.status === "loaded" ? result.catalog : undefined;
@@ -181,9 +190,11 @@ function BookingPage() {
         )}
       </section>
       {type && (
-        <Availability id={type.id}>
+        <Availability id={type.id} restored={retry}>
           {(start, back) => (
             <GuestForm
+              retry={retry}
+              remember={remember}
               missingType={missingType}
               pending={pending}
               setPending={setPending}

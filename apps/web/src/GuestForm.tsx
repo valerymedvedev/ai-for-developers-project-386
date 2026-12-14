@@ -1,3 +1,4 @@
+import type { PendingBooking } from "./pendingBooking";
 import { useState, type FormEvent } from "react";
 import { clock } from "./Availability";
 import { createBooking } from "./api";
@@ -32,6 +33,8 @@ function focusForm(node: HTMLElement | null) {
   node?.focus();
 }
 export function GuestForm({
+  retry,
+  remember,
   missingType,
   pending,
   setPending,
@@ -42,6 +45,8 @@ export function GuestForm({
   contacts,
   onChange,
 }: {
+  retry?: PendingBooking;
+  remember: (operation?: PendingBooking) => void;
   missingType: () => void;
   pending: boolean;
   setPending: (pending: boolean) => void;
@@ -52,10 +57,11 @@ export function GuestForm({
   contacts: Contacts;
   onChange: (contacts: Contacts) => void;
 }) {
-  const [retry, setRetry] = useState<Contacts & { key: string }>();
   const [message, setMessage] = useState("");
   const same =
     retry &&
+    retry.meetingTypeId === type.id &&
+    retry.start === start &&
     retry.guestEmail === contacts.guestEmail.trim() &&
     retry.guestName === contacts.guestName.trim();
   const [errors, setErrors] = useState<Partial<Contacts>>({});
@@ -75,13 +81,27 @@ export function GuestForm({
     setPending(true);
     setMessage("");
     const key = same ? retry.key : crypto.randomUUID();
+    remember({ key, meetingTypeId: type.id, start, guestName, guestEmail });
     const result = await createBooking(
       { meetingTypeId: type.id, startAt: new Date(start), guestName, guestEmail },
       key,
     );
     setPending(false);
+    if (
+      result.status === "failed" &&
+      (!result.details ||
+        result.details.code === "INTERNAL_ERROR" ||
+        result.details.code === "SERVICE_UNAVAILABLE")
+    ) {
+      setMessage(
+        result.details?.code === "SERVICE_UNAVAILABLE"
+          ? "Сервис временно недоступен"
+          : "Не удалось получить подтверждение записи",
+      );
+      return;
+    }
+    remember();
     if (result.status === "created") return onSuccess(result.booking);
-    setRetry(undefined);
     if (result.details?.code === "VALIDATION_ERROR") {
       const fields: Partial<Contacts> = {};
       for (const { field, message } of result.details.errors ?? []) {
@@ -99,12 +119,6 @@ export function GuestForm({
       return back("Это время уже занято. Выберите другое.");
     if (result.details?.code === "IDEMPOTENCY_KEY_REUSED")
       return setMessage("С этим ключом уже есть другая запись. Начните новое подтверждение.");
-    setRetry({ guestName, guestEmail, key });
-    setMessage(
-      result.details?.code === "SERVICE_UNAVAILABLE"
-        ? "Сервис временно недоступен"
-        : "Не удалось получить подтверждение записи",
-    );
   }
   return (
     <section className="guest" ref={focusForm} tabIndex={-1} aria-label="Подтверждение записи">
@@ -131,7 +145,15 @@ export function GuestForm({
             )}
           </div>
         ))}
-        {message && <p role="alert">{message}</p>}
+        {!pending && retry && !same ? (
+          <p role="alert">
+            Предыдущая запись могла сохраниться. С изменёнными данными вы создадите новую запись.
+          </p>
+        ) : message ? (
+          <p role="alert">{message}</p>
+        ) : (
+          !pending && same && <p role="alert">Не удалось получить подтверждение записи</p>
+        )}
         <div className="actions">
           <button disabled={pending} className="action">
             {pending ? "Подтверждаем…" : same ? "Повторить" : "Подтвердить"}

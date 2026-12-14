@@ -41,6 +41,7 @@ const server = setupServer(
 beforeAll(() => server.listen());
 afterEach(() => {
   cleanup();
+  sessionStorage.clear();
   server.resetHandlers();
 });
 afterAll(() => server.close());
@@ -318,4 +319,73 @@ it("при недоступном сервисе повторяет подтве
   fireEvent.click(await screen.findByText("Повторить"));
   await screen.findByText("Повторить");
   expect(keys).toEqual([expect.any(String), keys[0]]);
+});
+it("после потери ответа восстанавливает форму и вручную повторяет тот же запрос даже при занятом слоте", async () => {
+  const requests: unknown[] = [];
+  const data = schedule();
+  fill(data.days[0]);
+  await choose();
+  server.use(
+    http.get(endpoint + "/short/availability", () => HttpResponse.json(data)),
+    http.post("/api/bookings", async ({ request }) => {
+      requests.push({
+        key: request.headers.get("Idempotency-Key"),
+        body: await request.text(),
+        saved: sessionStorage.length,
+      });
+      if (requests.length === 1) return HttpResponse.error();
+      return HttpResponse.json(
+        {
+          id: 1,
+          meetingType: short,
+          startAt: "2026-12-30T06:00:00.000Z",
+          endAt: "2026-12-30T06:23:00.000Z",
+          guestName: "Лена",
+          guestEmail: "Guest@example.org",
+        },
+        { status: 201 },
+      );
+    }),
+  );
+  enter();
+  await screen.findByText("Не удалось получить подтверждение записи");
+  expect(requests).toMatchObject([{ saved: 1, key: expect.any(String) }]);
+  cleanup();
+  await open();
+  await screen.findByDisplayValue("Guest@example.org");
+  screen.getByDisplayValue(/Лена/);
+  screen.getByText(/30 декабря.*09:00–09:23/);
+  expect(requests).toHaveLength(1);
+  fireEvent.change(screen.getByLabelText("Имя"), { target: { value: "Лена  " } });
+  fireEvent.click(button("Повторить"));
+  await screen.findByText("Вы записаны на встречу");
+  expect(requests).toEqual([requests[0], requests[0]]);
+  expect(sessionStorage.length).toBe(0);
+});
+it("предупреждает при изменении данных после 500 и начинает новое подтверждение после конфликта ключа", async () => {
+  await choose();
+  const keys: (string | null)[] = [];
+  server.use(
+    http.post("/api/bookings", ({ request }) => {
+      keys.push(request.headers.get("Idempotency-Key"));
+      return keys.length === 1
+        ? HttpResponse.json({ code: "INTERNAL_ERROR", message: "Ошибка" }, { status: 500 })
+        : HttpResponse.json(
+            { code: "IDEMPOTENCY_KEY_REUSED", message: "Конфликт" },
+            { status: 409 },
+          );
+    }),
+  );
+  enter();
+  await screen.findByText("Не удалось получить подтверждение записи");
+  screen.getByText("Повторить");
+  fireEvent.change(screen.getByLabelText("Email"), { target: { value: "new@example.org" } });
+  screen.getByText(/запись могла сохраниться/i);
+  fireEvent.click(button("Подтвердить"));
+  await screen.findByText(/Начните новое подтверждение/);
+  expect(sessionStorage.length).toBe(0);
+  expect(keys[1]).not.toBe(keys[0]);
+  fireEvent.click(button("Подтвердить"));
+  await screen.findByText(/Начните новое подтверждение/);
+  expect(new Set(keys).size).toBe(3);
 });
