@@ -25,13 +25,6 @@ header .brand {
 .owner h1 {
   font-size: clamp(36px, 4.4vw, 62px);
 }
-.owner-tab {
-  display: inline-block;
-  border-bottom: 2px solid #106658;
-  padding-block: 10px;
-  margin-bottom: 8px;
-  font-weight: 600;
-}
 .owner h2 {
   margin-bottom: 6px;
 }
@@ -95,4 +88,73 @@ header .brand {
 }
 .owner fieldset:disabled {
   opacity: 0.65;
+}
+
+.owner-tabs {
+  display: flex;
+  gap: 6px;
+  width: fit-content;
+  margin-block: 24px;
+  padding: 4px;
+  background: #e2efdf;
+  border-radius: 28px;
+}
+.owner .owner-tabs button {
+  border-radius: 24px;
+  padding: 10px 16px;
+  text-decoration: none;
+  font-weight: 600;
+}
+.owner-tabs button:hover {
+  background: #fffef9;
+}
+.owner .owner-tabs button[aria-pressed="true"] {
+  color: white;
+  background: #106658;
+}
+.agenda h2 {
+  font-size: clamp(22px, 2.2vw, 30px);
+  line-height: 1.25;
+}
+.agenda h2::first-letter {
+  text-transform: uppercase;
+}
+.agenda > div + div {
+  margin-top: 32px;
+}
+.agenda article {
+  padding: 16px 20px;
+  background: #fffef9;
+  border-radius: 14px;
+  margin-top: 12px;
+  font-size: 15px;
+}
+.agenda .interval {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+}
+.agenda .interval span {
+  background: #e2efdf;
+  color: #103c35;
+  border-radius: 18px;
+  padding: 4px 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.agenda h3 {
+  margin: 8px 8px 8px 0;
+  display: inline-block;
+}
+.agenda .current {
+  background: #106658;
+  color: white;
+}
+.agenda .past {
+  background: #edf3e9;
+  color: #55675e;
 }

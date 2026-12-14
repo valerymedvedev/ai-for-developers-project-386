@@ -167,3 +167,15 @@ op createBooking(
   @statusCode status: 201;
   @body result: Booking;
 } | Failure<400> | Failure<404> | Failure<409> | Failure<500> | Failure<503>;
+
+model UpcomingBookingsResponse {
+  owner: Owner;
+  serverTime: utcDateTime;
+  bookings: Booking[];
+}
+
+/** All bookings since Moscow midnight, ordered by start time. Public demo includes guest contacts. */
+@tag("Bookings")
+@get
+@route("/api/bookings/upcoming")
+op listUpcomingBookings(): UpcomingBookingsResponse | Failure<400> | Failure<500> | Failure<503>;

@@ -6,16 +6,50 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { BookingsApi } from "./generated/api";
-import { Booking, ApiError, CreateBookingRequest, MeetingTypeSummary } from "./generated/models";
+import {
+  UpcomingBookingsResponse,
+  Booking,
+  ApiError,
+  CreateBookingRequest,
+  MeetingTypeSummary,
+} from "./generated/models";
 import { type DatabaseSync } from "node:sqlite";
 import { withDatabase } from "./database";
-import { bookingWindow, localDate, step, minute } from "./calendar";
-import { databasePath } from "./meeting-types.service";
+import { startOfToday, bookingWindow, localDate, step, minute } from "./calendar";
+import { owner, databasePath } from "./meeting-types.service";
 
 @Injectable()
 export class BookingsService extends BookingsApi {
   constructor(@Inject(databasePath) private readonly path: string) {
     super();
+  }
+
+  listUpcomingBookings(): UpcomingBookingsResponse {
+    return withDatabase(this.path, (db) => {
+      const now = Date.now();
+      const rows = db
+        .prepare(`SELECT b.id, b.start_at, b.end_at, b.guest_name, b.guest_email,
+          t.id AS type_id, t.name, t.duration_minutes
+        FROM bookings b JOIN meeting_types t ON t.id = b.meeting_type_id
+        WHERE b.start_at >= ? ORDER BY b.start_at`)
+        .all(startOfToday(now));
+      return {
+        owner,
+        serverTime: new Date(now).toISOString(),
+        bookings: rows.map((row) => ({
+          id: Number(row.id),
+          startAt: new Date(Number(row.start_at)).toISOString(),
+          endAt: new Date(Number(row.end_at)).toISOString(),
+          guestName: String(row.guest_name),
+          guestEmail: String(row.guest_email),
+          meetingType: {
+            id: String(row.type_id),
+            name: String(row.name),
+            durationMinutes: Number(row.duration_minutes),
+          },
+        })),
+      };
+    });
   }
 
   createBooking(key: string, input: CreateBookingRequest): Booking {

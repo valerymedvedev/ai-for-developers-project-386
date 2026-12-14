@@ -29,6 +29,7 @@ test("тип владельца доступен гостю без показа 
   await page.getByRole("link", { name: "Владельцу" }).click();
   await expect(page).toHaveURL(/\/owner$/);
   await page.reload();
+  await page.getByRole("button", { name: "Типы встреч" }).click();
   await page.getByRole("button", { name: "Создать тип встречи" }).click();
   const id = await page.getByLabel("Идентификатор").inputValue();
   expect(id).toHaveLength(36);
@@ -44,4 +45,18 @@ test("тип владельца доступен гостю без показа 
     "37 мин",
   );
   await expect(page.getByText(id)).toHaveCount(0);
+
+  await page.getByRole("button", { name: /Обзор проекта/ }).click();
+  await page.getByRole("button", { name: "14:00", exact: true }).click();
+  await page.getByRole("button", { name: "Продолжить" }).click();
+  await page.getByLabel("Имя", { exact: true }).fill("Нина");
+  const email = "nina.long.address.for.mobile.layout@example.org";
+  await page.getByLabel("Email", { exact: true }).fill(email);
+  await page.getByRole("button", { name: "Подтвердить" }).click();
+  await expect(page.getByRole("heading", { name: "Вы записаны на встречу" })).toBeVisible();
+  await page.goto("/owner");
+  const booking = page.getByRole("article").filter({ hasText: email });
+  for (const text of ["Обзор проекта", "14:00–14:37", "37 мин", "Нина"])
+    await expect(booking.getByText(text)).toBeVisible();
+  expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(320);
 });

@@ -89,10 +89,15 @@ it.each([
 });
 
 async function openTypeForm() {
+  server.use(
+    http.get("/api/bookings/upcoming", () =>
+      HttpResponse.json({ owner, serverTime: "2027-01-01T00:00:00Z", bookings: [] }),
+    ),
+  );
   window.history.replaceState(null, "", "/owner");
   render(<App />);
-  await screen.findByText(owner.name);
-  fireEvent.click(screen.getByRole("button", { name: "Создать тип встречи" }));
+  fireEvent.click(screen.getByRole("button", { name: "Типы встреч" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Создать тип встречи" }));
 }
 
 it("владелец видит каталог, может отменить создание и получает новый UUID", async () => {

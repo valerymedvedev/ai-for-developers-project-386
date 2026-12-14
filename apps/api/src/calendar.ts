@@ -10,15 +10,24 @@ const offset = new Intl.DateTimeFormat("en", {
   timeZoneName: "longOffset",
 });
 
+function zoneOffset(midnightUTC: number) {
+  return offset
+    .formatToParts(midnightUTC)
+    .find((part) => part.type === "timeZoneName")!
+    .value.slice(3);
+}
+
+export function startOfToday(now: number) {
+  const date = localDate.format(now);
+  return Date.parse(date + "T00:00:00" + zoneOffset(Date.parse(date)));
+}
+
 export function bookingWindow(now: number) {
   const today = Date.parse(localDate.format(now));
   return Array.from({ length: 14 }, (_, index) => {
     const midnightUTC = today + (index + 1) * day;
     const date = new Date(midnightUTC).toISOString().slice(0, 10);
-    const zone = offset
-      .formatToParts(midnightUTC)
-      .find((part) => part.type === "timeZoneName")!
-      .value.slice(3);
+    const zone = zoneOffset(midnightUTC);
     return {
       date,
       open: Date.parse(date + "T09:00:00" + zone),

@@ -1,6 +1,6 @@
 # Инструкции для агента
 
-React/Vite находится в `apps/web`, NestJS — в `apps/api`, контракт TypeSpec — в `contract`. API реализует `GET /api/health`, `GET /api/meeting-types`, `POST /api/meeting-types`, `GET /api/meeting-types/{id}/availability` и `POST /api/bookings`. Vite проксирует `/api` в NestJS, а Docker-контейнер обслуживает API и собранный фронтенд с одного адреса.
+React/Vite находится в `apps/web`, NestJS — в `apps/api`, контракт TypeSpec — в `contract`. API реализует `GET /api/health`, `GET /api/meeting-types`, `POST /api/meeting-types`, `GET /api/meeting-types/{id}/availability`, `POST /api/bookings` и `GET /api/bookings/upcoming`. Vite проксирует `/api` в NestJS, а Docker-контейнер обслуживает API и собранный фронтенд с одного адреса.
 
 ## Команды
 

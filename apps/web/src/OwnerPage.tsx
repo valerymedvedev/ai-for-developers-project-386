@@ -1,9 +1,25 @@
-import { useEffect, useState } from "react";
+import { Agenda } from "./Agenda";
+import { type ReactNode, useEffect, useState } from "react";
 import type { CreateMeetingTypeRequest, MeetingType } from "./generated";
 import { createMeetingType, listMeetingTypes, type CatalogResult } from "./api";
 import "./owner.css";
 
 export function OwnerPage() {
+  const [types, setTypes] = useState(false);
+  const tabs = (
+    <div className="owner-tabs" role="group" aria-label="Раздел владельца">
+      <button aria-pressed={!types} onClick={() => setTypes(false)}>
+        Встречи
+      </button>
+      <button aria-pressed={types} onClick={() => setTypes(true)}>
+        Типы встреч
+      </button>
+    </div>
+  );
+  return <main className="owner">{types ? <Types tabs={tabs} /> : <Agenda tabs={tabs} />}</main>;
+}
+
+function Types({ tabs }: { tabs: ReactNode }) {
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<CatalogResult>();
   const [created, setCreated] = useState(false);
@@ -18,13 +34,15 @@ export function OwnerPage() {
 
   if (!result)
     return (
-      <main>
+      <>
+        {tabs}
         <p role="status">Загружаем типы встреч…</p>
-      </main>
+      </>
     );
   if (result.status === "failed")
     return (
-      <main>
+      <>
+        {tabs}
         <div>
           <p role="alert">Не удалось загрузить типы встреч</p>
           <button
@@ -37,17 +55,15 @@ export function OwnerPage() {
             Повторить
           </button>
         </div>
-      </main>
+      </>
     );
   const { owner, meetingTypes } = result.catalog;
   return (
-    <main className="owner">
+    <>
       <div>
         <p className="eyebrow">Владелец</p>
         <h1>{owner.name}</h1>
-        <a className="owner-tab" aria-current="page" href="/owner">
-          Типы встреч
-        </a>
+        {tabs}
         {created && <p role="status">Тип встречи создан</p>}
         {editing ? (
           <TypeForm
@@ -90,7 +106,7 @@ export function OwnerPage() {
           </ol>
         )}
       </section>
-    </main>
+    </>
   );
 }
 
