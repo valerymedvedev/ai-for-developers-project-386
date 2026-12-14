@@ -1,8 +1,10 @@
 import { ExpressAdapter } from "@nestjs/platform-express";
-import { NestFactory } from "@nestjs/core";
+import { BaseExceptionFilter, NestFactory } from "@nestjs/core";
 import { catchError } from "rxjs";
 import {
+  type ArgumentsHost,
   BadRequestException,
+  Catch,
   HttpException,
   InternalServerErrorException,
   ServiceUnavailableException,
@@ -14,6 +16,23 @@ import { resolve } from "node:path";
 import { AppModule } from "./app.module";
 import { initialize, withDatabase } from "./database";
 import { ApiError } from "./generated/models";
+
+@Catch(BadRequestException)
+class ValidationErrorFilter extends BaseExceptionFilter<BadRequestException> {
+  override catch(exception: BadRequestException, host: ArgumentsHost) {
+    const response = exception.getResponse();
+    if (typeof response === "object" && "code" in response) {
+      return super.catch(exception, host);
+    }
+    return super.catch(
+      new BadRequestException({
+        code: "VALIDATION_ERROR",
+        message: "Проверьте данные запроса",
+      } satisfies ApiError),
+      host,
+    );
+  }
+}
 
 async function loadContract(file: string) {
   try {
@@ -37,15 +56,13 @@ export async function createApplication(
   const { document, validator } = await loadContract(schema);
   withDatabase(path, initialize);
   const app = await NestFactory.create(AppModule.register(path), new ExpressAdapter());
+  app.useGlobalFilters(new ValidationErrorFilter(app.getHttpAdapter()));
   app.useGlobalGuards({
     canActivate(context) {
       const request = context.switchToHttp().getRequest<Request>();
       const operation = validator.matchOperation(request);
       if (operation && !validator.validateRequest(request, operation).valid) {
-        throw new BadRequestException({
-          code: "VALIDATION_ERROR",
-          message: "Проверьте данные запроса",
-        } satisfies ApiError);
+        throw new BadRequestException();
       }
       return true;
     },

@@ -1,3 +1,4 @@
+import { request, type IncomingMessage } from "node:http";
 import { mkdtempSync, rmSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -92,4 +93,27 @@ test("catalog errors follow ApiError without leaking database details", async ()
       restore.close();
     }
   }
+});
+
+test("malformed JSON on a catalog request returns a validation error", async () => {
+  // fetch does not allow a GET request with a body.
+  const response = await new Promise<IncomingMessage>((resolve, reject) => {
+    const req = request(
+      basePath + "/api/meeting-types",
+      {
+        method: "GET",
+        headers: { "Content-Type": "application/json", "Content-Length": 1 },
+      },
+      resolve,
+    );
+    req.on("error", reject);
+    req.end("{");
+  });
+  expect(response.statusCode).toBe(400);
+  expect(response.headers["content-type"]).toMatch(/^application\/json/);
+  let data = "";
+  for await (const chunk of response.setEncoding("utf8")) data += chunk;
+  const body = JSON.parse(data);
+  expect(body).toEqual({ code: "VALIDATION_ERROR", message: "Проверьте данные запроса" });
+  expect(validator.validateResponse(body, "listMeetingTypes", 400).valid).toBe(true);
 });
