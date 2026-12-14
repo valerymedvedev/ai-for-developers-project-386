@@ -1,4 +1,6 @@
 import "./planner.css";
+import type { Booking } from "./generated";
+import { GuestForm, MeetingDetails } from "./GuestForm";
 import { Availability } from "./Availability";
 import { useEffect, useState } from "react";
 import { listMeetingTypes, type CatalogResult } from "./api";
@@ -67,10 +69,15 @@ function HomePage() {
 }
 
 function BookingPage() {
+  const [missing, setMissing] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [booking, setBooking] = useState<Booking>();
+  const [contacts, setContacts] = useState({ guestName: "", guestEmail: "" });
   const [typeId, setTypeId] = useState<string>();
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<CatalogResult>();
   const catalog = result?.status === "loaded" ? result.catalog : undefined;
+  const type = catalog?.meetingTypes.find((t) => t.id === typeId);
   useEffect(() => {
     const controller = new AbortController();
     listMeetingTypes(controller.signal).then((response) => {
@@ -79,6 +86,53 @@ function BookingPage() {
     return () => controller.abort();
   }, [attempt]);
 
+  function refreshCatalog() {
+    setResult(undefined);
+    setAttempt((n) => n + 1);
+  }
+  function missingType() {
+    setMissing(true);
+    setTypeId(undefined);
+    refreshCatalog();
+  }
+  if (booking && catalog)
+    return (
+      <main className="booking confirmation">
+        <div>
+          <h1
+            tabIndex={-1}
+            ref={(node) => {
+              node?.focus();
+            }}
+          >
+            Вы записаны на встречу
+          </h1>
+          <p>{catalog.owner.name}</p>
+          <a className="back" href="/">
+            На главную
+          </a>
+        </div>
+        <section>
+          <MeetingDetails
+            type={booking.meetingType}
+            start={+booking.startAt}
+            end={+booking.endAt}
+          />
+          <p>{booking.guestName}</p>
+          <p>{booking.guestEmail}</p>
+          <button
+            className="action"
+            onClick={() => {
+              setBooking(undefined);
+              setContacts({ guestName: "", guestEmail: "" });
+              setTypeId(undefined);
+            }}
+          >
+            Записаться ещё
+          </button>
+        </section>
+      </main>
+    );
   return (
     <main className={typeId ? "booking planner active" : "booking planner"}>
       <div>
@@ -89,16 +143,11 @@ function BookingPage() {
         </a>
       </div>
       <section aria-label="Типы встреч">
+        {missing && <p role="alert">Тип встречи недоступен. Выберите другой тип.</p>}
         {result?.status === "failed" ? (
           <>
             <p role="alert">Не удалось загрузить типы встреч</p>
-            <button
-              className="action"
-              onClick={() => {
-                setResult(undefined);
-                setAttempt(attempt + 1);
-              }}
-            >
+            <button className="action" onClick={refreshCatalog}>
               Повторить
             </button>
           </>
@@ -114,8 +163,12 @@ function BookingPage() {
                 <li key={type.id}>
                   <button
                     className="meeting-choice"
+                    disabled={pending}
                     aria-pressed={typeId === type.id}
-                    onClick={() => setTypeId(type.id)}
+                    onClick={() => {
+                      setMissing(false);
+                      setTypeId(type.id);
+                    }}
                   >
                     <strong>{type.name}</strong>
                     <span>{type.durationMinutes} мин</span>
@@ -127,7 +180,23 @@ function BookingPage() {
           </>
         )}
       </section>
-      {typeId && <Availability id={typeId} />}
+      {type && (
+        <Availability id={type.id}>
+          {(start, back) => (
+            <GuestForm
+              missingType={missingType}
+              pending={pending}
+              setPending={setPending}
+              onSuccess={setBooking}
+              type={type}
+              start={start}
+              back={back}
+              contacts={contacts}
+              onChange={setContacts}
+            />
+          )}
+        </Availability>
+      )}
     </main>
   );
 }

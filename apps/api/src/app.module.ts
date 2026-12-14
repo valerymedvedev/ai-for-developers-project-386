@@ -1,3 +1,4 @@
+import { BookingsService } from "./bookings.service";
 import { AvailabilityService } from "./availability.service";
 import { MeetingTypesService, databasePath } from "./meeting-types.service";
 import { Module } from "@nestjs/common";
@@ -22,6 +23,7 @@ export class AppModule {
         ApiModule.forRoot({
           apiImplementations: {
             availabilityApi: AvailabilityService,
+            bookingsApi: BookingsService,
             healthApi: HealthService,
             meetingTypesApi: MeetingTypesService,
           },

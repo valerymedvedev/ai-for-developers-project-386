@@ -64,16 +64,22 @@ export async function createApplication(
       const request = context.switchToHttp().getRequest<Request>();
       const operation = validator.matchOperation(request);
       if (
-        operation?.operationId === "createMeetingType" &&
+        (operation?.operationId === "createMeetingType" ||
+          operation?.operationId === "createBooking") &&
         request.body &&
         typeof request.body === "object" &&
         !Array.isArray(request.body)
       ) {
-        for (const field of ["id", "name", "description"]) {
+        const fields =
+          operation.operationId === "createBooking"
+            ? ["meetingTypeId", "guestName", "guestEmail"]
+            : ["id", "name", "description"];
+        for (const field of fields) {
           const value = request.body[field];
           if (typeof value === "string") request.body[field] = value.trim();
         }
-        if (request.body.description === "") delete request.body.description;
+        if (operation.operationId === "createMeetingType" && request.body.description === "")
+          delete request.body.description;
       }
       if (!operation) return true;
       const result = validator.validateRequest(request, operation);

@@ -87,3 +87,28 @@ test.each(["id", "name"])("meeting types reject whitespace-only %s", (field) => 
     db.close();
   }
 });
+
+test("adding bookings preserves existing types and enforces constraints", () => {
+  const db = new DatabaseSync(":memory:");
+  try {
+    initialize(db);
+    db.exec("DROP TABLE bookings; DELETE FROM meeting_types WHERE id='intro'");
+    initialize(db);
+    expect(db.prepare("SELECT id FROM meeting_types").all()).toEqual([{ id: "consultation" }]);
+    const insert = db.prepare("INSERT INTO bookings VALUES (NULL,?,10,?,?,?,?,1)");
+    const key = "0".repeat(36);
+    for (const [type, end, name, email] of [
+      ["intro", 20, "A", "a"],
+      ["consultation", 10, "A", "a"],
+      ["consultation", 20, " ", "a"],
+      ["consultation", 20, "A", "\t"],
+    ]) {
+      expect(() => insert.run(type, end, name, email, key)).toThrow(/FOREIGN KEY|CHECK/);
+    }
+    insert.run("consultation", 20, "A", "a", key);
+    expect(() => insert.run("consultation", 30, "A", "a", key)).toThrow(/UNIQUE/);
+    expect(() => db.exec("DELETE FROM meeting_types")).toThrow(/FOREIGN KEY/);
+  } finally {
+    db.close();
+  }
+});

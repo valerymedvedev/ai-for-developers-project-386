@@ -1,10 +1,10 @@
 import type { AvailabilityDay, Slot } from "./generated/models";
 import { owner } from "./meeting-types.service";
 
-const minute = 60_000;
-const step = 15 * minute;
+export const minute = 60_000;
+export const step = 15 * minute;
 const day = 24 * 60 * minute;
-const localDate = new Intl.DateTimeFormat("sv-SE", { timeZone: owner.timeZone });
+export const localDate = new Intl.DateTimeFormat("sv-SE", { timeZone: owner.timeZone });
 const offset = new Intl.DateTimeFormat("en", {
   timeZone: owner.timeZone,
   timeZoneName: "longOffset",

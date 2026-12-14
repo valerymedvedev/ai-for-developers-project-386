@@ -1,5 +1,7 @@
 import {
   ApiErrorFromJSON,
+  BookingsApi,
+  type CreateBookingRequest,
   ResponseError,
   type CreateMeetingTypeRequest,
   Configuration,
@@ -38,5 +40,27 @@ export async function createMeetingType(createMeetingTypeRequest: CreateMeetingT
       if (details?.errors?.length) return { status: "invalid", errors: details.errors } as const;
     }
     return { status: "failed" } as const;
+  }
+}
+
+const bookings = new BookingsApi(new Configuration({ basePath: "" }));
+export async function createBooking(
+  createBookingRequest: CreateBookingRequest,
+  idempotencyKey: string,
+) {
+  try {
+    return {
+      status: "created",
+      booking: await bookings.createBooking({ createBookingRequest, idempotencyKey }),
+    } as const;
+  } catch (error) {
+    const details =
+      error instanceof ResponseError
+        ? await error.response
+            .json()
+            .then(ApiErrorFromJSON)
+            .catch(() => undefined)
+        : undefined;
+    return { status: "failed", details } as const;
   }
 }

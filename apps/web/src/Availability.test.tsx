@@ -134,3 +134,188 @@ it("после ошибки обновления даты прежние ста�
   await screen.findByRole("heading", { name: /31 декабря/ });
   expect(button("09:00").getAttribute("aria-pressed")).toBe("false");
 });
+
+async function choose() {
+  await open();
+  fireEvent.click(button(/Обсуждение/));
+  fireEvent.click(await screen.findByText("09:00"));
+  fireEvent.click(button("Продолжить"));
+}
+it("перед подтверждением гость видит детали и предупреждение, смена типа сохраняет контакты", async () => {
+  server.use(http.get(endpoint, () => HttpResponse.json({ owner, meetingTypes: [short, long] })));
+  await choose();
+  screen.getByText(/публичн.*вымышлен/i);
+  screen.getByText(/30 декабря.*09:00–09:23.*Моск/);
+  screen.getByText(owner.name);
+  fireEvent.change(screen.getByLabelText("Имя"), { target: { value: "Лена" } });
+  fireEvent.change(screen.getByLabelText("Email"), { target: { value: "guest@example.org" } });
+  fireEvent.click(button(/Консультация/));
+  await screen.findByText(/09:00–10:00/);
+  fireEvent.click(button("Продолжить"));
+  screen.getByDisplayValue("Лена");
+  screen.getByDisplayValue("guest@example.org");
+});
+
+function enter(name = "  Лена ", email = "Guest@example.org") {
+  fireEvent.change(screen.getByLabelText("Имя"), { target: { value: name } });
+  fireEvent.change(screen.getByLabelText("Email"), { target: { value: email } });
+  fireEvent.click(button("Подтвердить"));
+}
+it("ошибки ввода привязаны к полям до запроса", async () => {
+  await choose();
+  enter(" ", "a@");
+  screen.getByText(/Введите имя/);
+  screen.getByText(/корректный email/);
+  enter("а".repeat(101), "b".repeat(245) + "@example.org");
+  screen.getByText(/100 символов/);
+  screen.getByText(/254 символов/);
+});
+
+it("одна отправка с ключом, точное подтверждение и новая запись без контактов", async () => {
+  const requests: unknown[] = [];
+  const payload = {
+    meetingTypeId: short.id,
+    startAt: "2026-12-30T06:00:00.000Z",
+    guestName: "Лена",
+    guestEmail: "Guest@example.org",
+  };
+  server.use(
+    http.post("/api/bookings", async ({ request }) => {
+      requests.push({ key: request.headers.get("Idempotency-Key"), body: await request.json() });
+      return HttpResponse.json(
+        {
+          id: 1,
+          meetingType: short,
+          startAt: payload.startAt,
+          endAt: "2026-12-30T06:23:00.000Z",
+          guestName: payload.guestName,
+          guestEmail: payload.guestEmail,
+        },
+        { status: 201 },
+      );
+    }),
+  );
+  await choose();
+  enter();
+  expect(button(/Подтверждаем/).disabled).toBe(true);
+  fireEvent.click(button(/Подтверждаем/));
+  await screen.findByRole("heading", { name: "Вы записаны на встречу" });
+  expect(requests).toEqual([
+    {
+      key: expect.stringMatching(
+        /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i,
+      ),
+      body: payload,
+    },
+  ]);
+  screen.getByText(/30 декабря.*09:00–09:23.*Моск/);
+  screen.getByText(/Обсуждение.*23 мин/);
+  screen.getByText(owner.name);
+  screen.getByText("Лена");
+  screen.getByText("Guest@example.org");
+  expect(screen.getByRole("link", { name: "На главную" }).getAttribute("href")).toBe("/");
+  fireEvent.click(button("Записаться ещё"));
+  fireEvent.click(await screen.findByText(short.name));
+  fireEvent.click(await screen.findByText("09:00"));
+  fireEvent.click(button("Продолжить"));
+  expect(screen.getAllByDisplayValue("")).toHaveLength(2);
+});
+it("конфликт сохраняет выбранную дату и контакты, обновляет занятость и сбрасывает старт", async () => {
+  await open();
+  fireEvent.click(button(/Обсуждение/));
+  fireEvent.click(await screen.findByRole("button", { name: /31 декабря/ }));
+  fireEvent.click(await screen.findByText("09:00"));
+  fireEvent.click(button("Продолжить"));
+  const data = schedule();
+  const day = data.days[1];
+  day.availableCount -= 2;
+  day.slots[0].status = day.slots[1].status = "BUSY";
+  day.busyIntervals = [{ startAt: day.slots[0].startAt, endAt: day.slots[2].startAt }];
+  server.use(
+    http.post("/api/bookings", () =>
+      HttpResponse.json({ code: "SLOT_TAKEN", message: "Занято" }, { status: 409 }),
+    ),
+    http.get(endpoint + "/short/availability", () => HttpResponse.json(data)),
+  );
+  enter();
+  await screen.findByText(/время уже занято/i);
+  screen.getByRole("heading", { name: /31 декабря/ });
+  screen.getByText("09:00–09:30");
+  expect(button("Продолжить").disabled).toBe(true);
+  fireEvent.click(button("09:30"));
+  fireEvent.click(button("Продолжить"));
+  screen.getByDisplayValue(/Лена/);
+  screen.getByDisplayValue("Guest@example.org");
+});
+it.each([
+  ["DATE_OUT_OF_RANGE", /дата.*вышла/i],
+  ["INVALID_START_TIME", /недопустимое время/i],
+])("%s обновляет доступность", async (code, notice) => {
+  await choose();
+  const data = schedule();
+  fill(data.days[0]);
+  server.use(
+    http.post("/api/bookings", () =>
+      HttpResponse.json({ code, message: "Ошибка" }, { status: 400 }),
+    ),
+    http.get(endpoint + "/short/availability", () => HttpResponse.json(data)),
+  );
+  enter();
+  await screen.findByText(notice);
+  screen.getByRole("heading", { name: code === "DATE_OUT_OF_RANGE" ? /31 декабря/ : /30 декабря/ });
+  expect(button("Продолжить").disabled).toBe(true);
+});
+it("после удаления типа обновляет каталог и сохраняет контакты", async () => {
+  await choose();
+  server.use(
+    http.post("/api/bookings", () =>
+      HttpResponse.json(
+        { code: "MEETING_TYPE_NOT_FOUND", message: "Тип не найден" },
+        { status: 404 },
+      ),
+    ),
+    http.get(endpoint, () => HttpResponse.json({ owner, meetingTypes: [long] })),
+  );
+  enter();
+  await screen.findByText(long.name);
+  screen.getByText(/Выберите другой тип/);
+  fireEvent.click(button(/Консультация/));
+  fireEvent.click(await screen.findByText("09:00"));
+  fireEvent.click(button("Продолжить"));
+  screen.getByDisplayValue(/Лена/);
+});
+it("связывает ошибку сервера с полем email", async () => {
+  await choose();
+  server.use(
+    http.post("/api/bookings", () =>
+      HttpResponse.json(
+        {
+          code: "VALIDATION_ERROR",
+          message: "Ошибка",
+          errors: [{ field: "guestEmail", message: "Исправьте email" }],
+        },
+        { status: 400 },
+      ),
+    ),
+  );
+  enter();
+  const error = await screen.findByText("Исправьте email");
+  expect(screen.getByLabelText("Email").getAttribute("aria-describedby")).toBe(error.id);
+});
+it("при недоступном сервисе повторяет подтверждение с прежним ключом", async () => {
+  await choose();
+  const keys: (string | null)[] = [];
+  server.use(
+    http.post("/api/bookings", ({ request }) => {
+      keys.push(request.headers.get("Idempotency-Key"));
+      return HttpResponse.json(
+        { code: "SERVICE_UNAVAILABLE", message: "Сервис недоступен" },
+        { status: 503 },
+      );
+    }),
+  );
+  enter();
+  fireEvent.click(await screen.findByText("Повторить"));
+  await screen.findByText("Повторить");
+  expect(keys).toEqual([expect.any(String), keys[0]]);
+});

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import {
   AvailabilityApi,
   Configuration,
@@ -9,7 +9,7 @@ import {
 const api = new AvailabilityApi(new Configuration({ basePath: "" }));
 const fullDate = new Intl.DateTimeFormat("ru", { day: "numeric", month: "long", year: "numeric" });
 const monthName = new Intl.DateTimeFormat("ru", { month: "long", year: "numeric" });
-const clock = new Intl.DateTimeFormat("ru", {
+export const clock = new Intl.DateTimeFormat("ru", {
   timeZone: "Europe/Moscow",
   hour: "2-digit",
   minute: "2-digit",
@@ -79,7 +79,14 @@ function Month({
   );
 }
 
-export function Availability({ id }: { id: string }) {
+export function Availability({
+  id,
+  children,
+}: {
+  id: string;
+  children: (start: number, back: (notice?: string, resetDate?: boolean) => void) => ReactNode;
+}) {
+  const [confirming, setConfirming] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [failed, setFailed] = useState(false);
   const [selection, setSelection] = useState<{ date?: number; start?: number; notice?: string }>(
@@ -88,6 +95,7 @@ export function Availability({ id }: { id: string }) {
   const [response, setResponse] = useState<AvailabilityResponse>();
   useEffect(() => {
     const controller = new AbortController();
+    setConfirming(false);
     setFailed(false);
     setResponse(undefined);
     api.getMeetingTypeAvailability({ id }, { signal: controller.signal }).then(
@@ -107,7 +115,7 @@ export function Availability({ id }: { id: string }) {
             date: +day.date,
             notice: previous.start
               ? "Выбранное время больше недоступно. Выберите другое."
-              : undefined,
+              : previous.notice,
           };
         });
         setResponse(data);
@@ -133,6 +141,15 @@ export function Availability({ id }: { id: string }) {
   if (!response || response.meetingTypeId !== id) return <p role="status">Загружаем расписание…</p>;
   const { date, start, notice } = selection;
   const day = response.days.find((d) => +d.date === date)!;
+  if (confirming && start)
+    return children(start, (message, resetDate) => {
+      setConfirming(false);
+      if (message) {
+        setSelection({ date: resetDate ? undefined : date, notice: message });
+        setResponse(undefined);
+        retry();
+      }
+    });
   function chooseDate(date: number) {
     if (date !== selection.date) setSelection({ date });
     retry();
@@ -194,6 +211,9 @@ export function Availability({ id }: { id: string }) {
             );
           })}
         </div>
+        <button className="action" disabled={!start} onClick={() => setConfirming(true)}>
+          Продолжить
+        </button>
       </section>
     </>
   );

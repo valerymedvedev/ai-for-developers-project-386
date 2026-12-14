@@ -209,3 +209,77 @@
     gap: 3px;
   }
 }
+.planner .action:disabled {
+  background: #dfe6dc;
+  color: #52635b;
+  cursor: default;
+}
+.planner.active .guest {
+  grid-column: 2 / -1;
+  background: #fffef9;
+  border: 1px solid #d9ddd0;
+  padding: clamp(20px, 4vw, 44px);
+}
+.guest h2 {
+  margin-bottom: 0;
+}
+.guest p {
+  max-width: none;
+}
+.guest .warning {
+  background: #faf4e5;
+  color: #634931;
+  font-size: 15px;
+  padding: 12px 16px;
+  margin-block: 20px;
+  border-radius: 10px;
+}
+.guest label {
+  display: block;
+  font-weight: 600;
+  margin: 16px 0 6px;
+}
+.guest input {
+  display: block;
+  width: 100%;
+  padding: 12px;
+  font: inherit;
+  color: inherit;
+  border: 1px solid #72948b;
+  border-radius: 8px;
+}
+.guest input:focus-visible {
+  outline: 3px solid #106658;
+  outline-offset: 2px;
+}
+.guest input[aria-invalid="true"] {
+  border-color: #982e28;
+}
+.guest [role="alert"] {
+  font-size: 15px;
+  color: #982e28;
+}
+.guest .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 24px;
+}
+.guest .actions button {
+  margin: 0;
+  padding-inline: 20px;
+}
+.confirmation .back {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+@media (max-width: 1020px) {
+  .planner.active .guest {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 740px) {
+  .guest .actions button {
+    width: 100%;
+  }
+}
