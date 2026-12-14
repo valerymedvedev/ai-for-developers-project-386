@@ -55,3 +55,19 @@ docker compose up --build -d --wait
 Подробности описаны в [спецификации](SPECIFICATION.md). Сценарий можно посмотреть на [скриншотах](docs/img/) и в [видео](docs/video/calendar_all.webm).
 
 Автоматическую проверку учебного проекта запускает [workflow Хекслета](.github/workflows/hexlet-check.yml).
+
+## Выпуск
+
+После push в `master` [Release Please](.github/workflows/release-please.yml) открывает или обновляет один PR для всего приложения. В настройках Actions репозитория включена опция **Allow GitHub Actions to create and approve pull requests**. Бот использует `GITHUB_TOKEN`. PR проверяет и сливает сопровождающий.
+
+Для коммитов с префиксом `COL-5:` повторите заголовок без префикса после пустой строки. Сохраните эту строку и при squash. Пример команды
+
+```sh
+git commit -m 'COL-5: feat: show meeting types (#12)' -m 'feat: show meeting types (#12)'
+```
+
+Первый выпуск — `0.1.0`. До него `version.txt` содержит `0.0.0`, а манифест пуст. Далее `fix` повышает patch, `feat` и несовместимые изменения до 1.0 повышают minor. Коммиты `docs`, `test` и `chore` сами по себе выпуск не запускают.
+
+1. При запросе GitHub нажмите **Approve workflows to run**. После обновлений PR проверьте CI на последнем коммите.
+2. Сверьте [журнал изменений](CHANGELOG.md), `version.txt` и `.release-please-manifest.json`. В первом выпуске должна быть запись `show meeting types`.
+3. Вручную слейте PR. Проверьте тег с префиксом `v` и описание GitHub Release. Повторный запуск **Release Please** на `master` без новых изменений не создаёт второй выпуск.
