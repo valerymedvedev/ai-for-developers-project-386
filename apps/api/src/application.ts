@@ -1,3 +1,4 @@
+import { calendarFormats } from "./formats";
 import { ExpressAdapter } from "@nestjs/platform-express";
 import { BaseExceptionFilter, NestFactory } from "@nestjs/core";
 import { catchError } from "rxjs";
@@ -40,6 +41,7 @@ async function loadContract(file: string) {
     const validator = new OpenAPIBackend({
       definition: structuredClone(document),
       strict: true,
+      customizeAjv: calendarFormats,
       ajvOpts: { allErrors: true, coerceTypes: false, removeAdditional: false },
     });
     await validator.init();

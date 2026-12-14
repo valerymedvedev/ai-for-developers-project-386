@@ -1,3 +1,4 @@
+import { calendarFormats } from "../src/formats";
 import { request, type IncomingMessage } from "node:http";
 import { mkdtempSync, rmSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -12,7 +13,11 @@ const path = join(dir, "db");
 let app: Awaited<ReturnType<typeof createApplication>>;
 let basePath: string;
 const definition = JSON.parse(readFileSync("../../contract/generated/openapi.json", "utf8"));
-const validator = new OpenAPIBackend({ definition: structuredClone(definition), strict: true });
+const validator = new OpenAPIBackend({
+  definition: structuredClone(definition),
+  strict: true,
+  customizeAjv: calendarFormats,
+});
 beforeAll(async () => {
   await validator.init();
   app = await createApplication(path);

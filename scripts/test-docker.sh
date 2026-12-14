@@ -38,6 +38,10 @@ assert.deepEqual(await (await get('/api/openapi.json')).json(), schema)
 const { meetingTypes } = await (await get('/api/meeting-types')).json()
 assert.deepEqual(meetingTypes.map(type => type.id), ['intro', 'consultation'])
 
+const { days } = await (await get('/api/meeting-types/consultation/availability')).json()
+assert.equal(days.length, 14)
+assert.ok(days.every(day => day.availableCount === 33 && day.slots.length === 36))
+
 const type = { id: 'review', name: 'Разбор', durationMinutes: 37 }
 const created = await fetch('http://127.0.0.1:3000/api/meeting-types', {
   method: 'POST',

@@ -2,7 +2,7 @@
 
 [![hexlet-check](https://github.com/valerymedvedev/ai-for-developers-project-386/actions/workflows/hexlet-check.yml/badge.svg)](https://github.com/valerymedvedev/ai-for-developers-project-386/actions)
 
-Учебный проект [Хекслета](https://ru.hexlet.io/programs/ai-for-developers) по созданию сервиса бронирования звонков. С главной страницы гость переходит в каталог типов встреч. На первом запуске приложение добавляет «Знакомство» и «Консультацию». В разделе [«Владельцу»](http://localhost:5173/owner) можно создать тип встречи без входа через форму или отправить `POST /api/meeting-types`. Новый тип сразу доступен гостям. Запись появится позже. Сценарий ниже описывает целевое приложение.
+Учебный проект [Хекслета](https://ru.hexlet.io/programs/ai-for-developers) по созданию сервиса бронирования звонков. С главной страницы гость переходит в каталог типов встреч. На первом запуске приложение добавляет «Знакомство» и «Консультацию». В разделе [«Владельцу»](http://localhost:5173/owner) можно создать тип встречи без входа через форму или отправить `POST /api/meeting-types`. Новый тип сразу доступен гостям. Гость выбирает тип встречи, дату и время в календаре. Выбор показывает точное время встречи без резервирования. Подтверждение записи появится позже. Сценарий ниже описывает целевое приложение.
 
 ## Запуск
 
@@ -31,7 +31,7 @@ mise run dev
 
 Перед первым браузерным тестом выполните `mise exec -- npx playwright install chromium`. Для установленного Google Chrome можно использовать `PLAYWRIGHT_CHANNEL=chrome mise run test-e2e`. В GitHub Actions на push и pull_request после check параллельно запускаются e2e и docker.
 
-[Каталог](http://localhost:5173/booking) использует [GET /api/meeting-types](http://127.0.0.1:3000/api/meeting-types). Запросы можно выполнить в [Swagger UI](http://127.0.0.1:3000/api/docs). [OpenAPI JSON](http://127.0.0.1:3000/api/openapi.json) генерируется из `contract/main.tsp`. При отсутствии или повреждении схемы выполните `mise run generate` и перезапустите сервер.
+[Каталог](http://localhost:5173/booking) использует [GET /api/meeting-types](http://127.0.0.1:3000/api/meeting-types). После выбора типа календарь загружает [доступность](http://127.0.0.1:3000/api/meeting-types/consultation/availability) за 14 дней, начиная с завтрашнего дня по Москве. Данные обновляются при выборе даты или типа. Запросы можно выполнить в [Swagger UI](http://127.0.0.1:3000/api/docs). [OpenAPI JSON](http://127.0.0.1:3000/api/openapi.json) генерируется из `contract/main.tsp`. При отсутствии или повреждении схемы выполните `mise run generate` и перезапустите сервер.
 
 В режиме разработки база SQLite находится в `apps/api/calendar.sqlite`. Задайте `DATABASE_PATH`, чтобы изменить путь. При перезапуске существующий каталог сохраняется, даже если он пуст.
 

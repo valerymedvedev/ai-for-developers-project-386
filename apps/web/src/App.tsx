@@ -1,3 +1,5 @@
+import "./planner.css";
+import { Availability } from "./Availability";
 import { useEffect, useState } from "react";
 import { listMeetingTypes, type CatalogResult } from "./api";
 import { OwnerPage } from "./OwnerPage";
@@ -65,6 +67,7 @@ function HomePage() {
 }
 
 function BookingPage() {
+  const [typeId, setTypeId] = useState<string>();
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<CatalogResult>();
   const catalog = result?.status === "loaded" ? result.catalog : undefined;
@@ -77,11 +80,11 @@ function BookingPage() {
   }, [attempt]);
 
   return (
-    <main className="booking">
+    <main className={typeId ? "booking planner active" : "booking planner"}>
       <div>
         <h1>Запись на звонок</h1>
         {catalog && <p>{catalog.owner.name}</p>}
-        <a className="action" href="/">
+        <a className="back" href="/">
           <span aria-hidden="true">←</span> Вернуться на главную
         </a>
       </div>
@@ -104,19 +107,27 @@ function BookingPage() {
         ) : catalog.meetingTypes.length === 0 ? (
           <p>Пока нет доступных типов встреч</p>
         ) : (
-          <ol>
-            {catalog.meetingTypes.map((type) => (
-              <li key={type.id}>
-                <div>
-                  <h2>{type.name}</h2>
-                  <span>{type.durationMinutes} мин</span>
-                  {type.description && <p>{type.description}</p>}
-                </div>
-              </li>
-            ))}
-          </ol>
+          <>
+            <h2>Тип встречи</h2>
+            <ol>
+              {catalog.meetingTypes.map((type) => (
+                <li key={type.id}>
+                  <button
+                    className="meeting-choice"
+                    aria-pressed={typeId === type.id}
+                    onClick={() => setTypeId(type.id)}
+                  >
+                    <strong>{type.name}</strong>
+                    <span>{type.durationMinutes} мин</span>
+                    {type.description && <span>{type.description}</span>}
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </>
         )}
       </section>
+      {typeId && <Availability id={typeId} />}
     </main>
   );
 }

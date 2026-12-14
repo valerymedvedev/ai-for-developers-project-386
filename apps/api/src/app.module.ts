@@ -1,3 +1,4 @@
+import { AvailabilityService } from "./availability.service";
 import { MeetingTypesService, databasePath } from "./meeting-types.service";
 import { Module } from "@nestjs/common";
 import { ServeStaticModule } from "@nestjs/serve-static";
@@ -19,7 +20,11 @@ export class AppModule {
       module: AppModule,
       imports: [
         ApiModule.forRoot({
-          apiImplementations: { healthApi: HealthService, meetingTypesApi: MeetingTypesService },
+          apiImplementations: {
+            availabilityApi: AvailabilityService,
+            healthApi: HealthService,
+            meetingTypesApi: MeetingTypesService,
+          },
           providers: [{ provide: databasePath, useValue: path }],
         }),
         ...(process.env.WEB_ROOT

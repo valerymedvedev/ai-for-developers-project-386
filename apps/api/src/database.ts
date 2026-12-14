@@ -37,6 +37,18 @@ export function initialize(db: DatabaseSync) {
       duration_minutes INTEGER NOT NULL CHECK(duration_minutes BETWEEN 15 AND 120),
       created_at INTEGER NOT NULL
     ) STRICT`);
+    db.exec(`CREATE TABLE IF NOT EXISTS bookings (
+      id INTEGER PRIMARY KEY,
+      meeting_type_id TEXT NOT NULL REFERENCES meeting_types(id) ON DELETE RESTRICT,
+      start_at INTEGER NOT NULL,
+      end_at INTEGER NOT NULL CHECK(end_at > start_at),
+      guest_name TEXT NOT NULL CHECK(length(guest_name) BETWEEN 1 AND 100 AND trim(guest_name, ${whitespace}) <> ''),
+      guest_email TEXT NOT NULL CHECK(length(guest_email) BETWEEN 1 AND 254 AND trim(guest_email, ${whitespace}) <> ''),
+      idempotency_key TEXT NOT NULL UNIQUE CHECK(length(idempotency_key)=36 AND trim(idempotency_key, ${whitespace}) <> ''),
+      created_at INTEGER NOT NULL
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS bookings_start ON bookings(start_at);
+    CREATE INDEX IF NOT EXISTS bookings_type ON bookings(meeting_type_id);`);
     if (!existing) {
       const insert = db.prepare(
         "INSERT INTO meeting_types(id,name,duration_minutes,created_at) VALUES (?,?,?,?)",

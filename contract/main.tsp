@@ -38,6 +38,7 @@ model MeetingTypesResponse {
 enum ErrorCode {
   VALIDATION_ERROR,
   MEETING_TYPE_ID_TAKEN,
+  MEETING_TYPE_NOT_FOUND,
   INTERNAL_ERROR,
   SERVICE_UNAVAILABLE,
 }
@@ -75,3 +76,50 @@ op createMeetingType(@body input: CreateMeetingTypeRequest): {
   @statusCode status: 201;
   @body result: MeetingType;
 } | Failure<400> | Failure<409> | Failure<500> | Failure<503>;
+
+enum SlotStatus {
+  AVAILABLE,
+  BUSY,
+  INSUFFICIENT_TIME,
+}
+
+enum InsufficientTimeReason {
+  NEXT_BOOKING,
+  END_OF_DAY,
+}
+
+model Slot {
+  startAt: utcDateTime;
+  status: SlotStatus;
+  /** Present only for INSUFFICIENT_TIME. */
+  reason?: InsufficientTimeReason;
+}
+
+model BusyInterval {
+  startAt: utcDateTime;
+  endAt: utcDateTime;
+}
+
+model AvailabilityDay {
+  date: plainDate;
+  @minValue(0) @maxValue(36)
+  availableCount: int32;
+  @minItems(36) @maxItems(36)
+  slots: Slot[];
+  busyIntervals: BusyInterval[];
+}
+
+model AvailabilityResponse {
+  meetingTypeId: string;
+  timeZone: string;
+  @minValue(15) @maxValue(120)
+  durationMinutes: int32;
+  slotStepMinutes: 15;
+  @minItems(14) @maxItems(14)
+  days: AvailabilityDay[];
+}
+
+@tag("Availability")
+@get
+@route("/api/meeting-types/{id}/availability")
+op getMeetingTypeAvailability(@path id: string): AvailabilityResponse | Failure<400> | Failure<404> | Failure<500> | Failure<503>;
