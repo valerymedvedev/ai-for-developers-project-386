@@ -1,18 +1,21 @@
 # Инструкции для агента
 
-React/Vite находится в `apps/web`, NestJS — в `apps/api`, контракт TypeSpec — в `contract`. В каркасе API реализует `GET /api/health`. Vite проксирует `/api` в NestJS, а Docker-контейнер обслуживает API и собранный фронтенд с одного адреса.
+React/Vite находится в `apps/web`, NestJS — в `apps/api`, контракт TypeSpec — в `contract`. API реализует `GET /api/health` и `GET /api/meeting-types`. Vite проксирует `/api` в NestJS, а Docker-контейнер обслуживает API и собранный фронтенд с одного адреса.
 
 ## Команды
 
 - `mise run setup` — установить зависимости и Git-хуки после установки инструментов через mise.
 - `mise run dev` — запустить оба сервера. `mise daemons status` и `mise daemons stop` — проверить состояние и остановить их.
-- `mise run check` — регенерировать API и запустить линтеры, проверку типов и HTTP-дымовой тест. Это же вызывает GitHub Actions на каждый push.
+- `mise run check` — регенерировать API и запустить линтеры, проверку типов и тесты компонентов, SQLite, HTTP и контракта.
+- `mise run test-e2e` — собрать приложение и проверить его в Chromium. Сначала выполни `mise exec -- npx playwright install chromium`.
+- `mise run test-docker` — проверить образ и сохранность каталога на изолированном томе. `mise run check-all` — выполнить check, test-e2e и test-docker последовательно. В GitHub Actions на push и pull_request после check запускаются параллельно e2e и docker.
 - `mise run generate`, `mise run lint`, `mise run typecheck`, `mise run test`, `mise run build` — отдельные задачи. Адреса и команды Docker есть в [README.md](README.md).
 
 ## Правила
 
-- Меняй контракт в TypeSpec. Регенерируй OpenAPI, клиентский SDK и серверные маршруты. Подключай реализации через `apps/api/src/app.module.ts`. Каталоги `contract/generated` и `apps/*/src/generated` содержат результаты генерации и исключены из Git.
+- Меняй контракт в TypeSpec. Регенерируй OpenAPI, клиентский SDK и серверные маршруты. Подключай реализации через `apps/api/src/app.module.ts`. Каталоги `contract/generated` и `apps/*/src/generated` содержат результаты генерации и исключены из Git. Не редактируй их вручную.
 - Используй Conventional Commits, например `feat: add meeting types` или `fix: handle booking conflicts`. Перед коммитом запускай `mise run check`.
+- В конце заголовка коммита реализации указывай в скобках номер закрываемого тикета GitHub Issues. Для COL-5 используй заголовок `COL-5: feat: show meeting types (#12)`. Через пустую строку повтори Conventional Commit без префикса проекта, например `feat: show meeting types (#12)`, чтобы release-please распознал тип изменения.
 - Сверяй требования со [спецификацией](SPECIFICATION.md). При пересмотре решения добавляй строку в [журнал](DECISIONS.md) со ссылкой на исходный ID.
 - Сохраняй существующий workflow Хекслета.
 

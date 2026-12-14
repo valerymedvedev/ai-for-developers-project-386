@@ -4,3 +4,8 @@ dist/
 *.tsbuildinfo
 /contract/generated/
 /apps/*/src/generated/
+*.sqlite
+*.sqlite-*
+/playwright-report/
+/test-results/
+/docker.log

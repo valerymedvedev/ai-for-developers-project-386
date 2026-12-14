@@ -43,3 +43,13 @@ ready_port = 3000
 [daemons.web]
 run = "exec npm run dev -w apps/web"
 ready_port = 5173
+
+[tasks.test-e2e]
+depends = ["build"]
+run = "bash scripts/test-e2e.sh"
+
+[tasks.test-docker]
+run = "bash scripts/test-docker.sh"
+
+[tasks.check-all]
+run = ["mise run check", "mise run test-e2e", "mise run test-docker"]

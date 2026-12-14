@@ -1,0 +1,78 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync, constants } from "node:sqlite";
+import { initialize, connect } from "../src/database";
+
+test("initialization creates the two meeting types once, even with an empty existing catalog", () => {
+  const db = new DatabaseSync(":memory:");
+  try {
+    initialize(db);
+    const rows = db.prepare(
+      "SELECT id,name,description,duration_minutes FROM meeting_types ORDER BY created_at,rowid",
+    );
+    expect(rows.all()).toEqual([
+      { id: "intro", name: "Знакомство", duration_minutes: 30, description: null },
+      { id: "consultation", name: "Консультация", duration_minutes: 60, description: null },
+    ]);
+    db.exec("DELETE FROM meeting_types");
+    initialize(db);
+    expect(rows.all()).toEqual([]);
+  } finally {
+    db.close();
+  }
+});
+
+test("a failed initialization rolls back and propagates the error", () => {
+  const db = new DatabaseSync(":memory:");
+  try {
+    db.setAuthorizer((action, table) =>
+      action === constants.SQLITE_INSERT && table === "meeting_types"
+        ? constants.SQLITE_DENY
+        : constants.SQLITE_OK,
+    );
+    expect(() => initialize(db)).toThrow();
+    expect(db.isTransaction).toBe(false);
+    db.setAuthorizer(null);
+    initialize(db);
+    expect(db.prepare("SELECT id FROM meeting_types").all()).toHaveLength(2);
+  } finally {
+    db.close();
+  }
+});
+
+test("reopening preserves changes, constraints and connection settings", () => {
+  const dir = mkdtempSync(join(tmpdir(), "catalog-"));
+  try {
+    const path = join(dir, "test.db");
+    const db = connect(path);
+    try {
+      initialize(db);
+      db.exec("UPDATE meeting_types SET name='Первый' WHERE id='intro'");
+      expect(() => db.exec("UPDATE meeting_types SET duration_minutes=121")).toThrow(/CHECK/);
+      expect(() => db.exec("UPDATE meeting_types SET id='same'")).toThrow(/UNIQUE/);
+    } finally {
+      db.close();
+    }
+    const reopened = connect(path);
+    try {
+      initialize(reopened);
+      expect(reopened.prepare("SELECT name FROM meeting_types WHERE id='intro'").get()).toEqual({
+        name: "Первый",
+      });
+      expect(reopened.prepare("SELECT id FROM meeting_types").all()).toHaveLength(2);
+      for (const [setting, value] of Object.entries({
+        journal_mode: "wal",
+        synchronous: 2,
+        foreign_keys: 1,
+        busy_timeout: 1000,
+      })) {
+        expect(Object.values(reopened.prepare("PRAGMA " + setting).get()!)).toEqual([value]);
+      }
+    } finally {
+      reopened.close();
+    }
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
+});

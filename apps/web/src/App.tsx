@@ -1,3 +1,6 @@
+import { useEffect, useState } from "react";
+import { listMeetingTypes } from "./api";
+import type { MeetingTypesResponse } from "./generated";
 export function App() {
   return (
     <>
@@ -54,15 +57,60 @@ function HomePage() {
 }
 
 function BookingPage() {
+  const [attempt, setAttempt] = useState(0);
+  const [failed, setFailed] = useState(false);
+  const [catalog, setCatalog] = useState<MeetingTypesResponse>();
+  useEffect(() => {
+    const controller = new AbortController();
+    listMeetingTypes(controller.signal)
+      .then(setCatalog)
+      .catch(() => {
+        if (!controller.signal.aborted) setFailed(true);
+      });
+    return () => controller.abort();
+  }, [attempt]);
+
   return (
     <main className="booking">
       <div>
         <h1>Запись на звонок</h1>
-        <p>Возможность записи скоро появится.</p>
+        {catalog && <p>{catalog.owner.name}</p>}
         <a className="action" href="/">
           <span aria-hidden="true">←</span> Вернуться на главную
         </a>
       </div>
+      <section aria-label="Типы встреч">
+        {failed ? (
+          <>
+            <p role="alert">Не удалось загрузить типы встреч</p>
+            <button
+              className="action"
+              onClick={() => {
+                setFailed(false);
+                setAttempt(attempt + 1);
+              }}
+            >
+              Повторить
+            </button>
+          </>
+        ) : !catalog ? (
+          <p role="status">Загружаем типы встреч…</p>
+        ) : catalog.meetingTypes.length === 0 ? (
+          <p>Пока нет доступных типов встреч</p>
+        ) : (
+          <ol>
+            {catalog.meetingTypes.map((type) => (
+              <li key={type.id}>
+                <div>
+                  <h2>{type.name}</h2>
+                  <span>{type.durationMinutes} мин</span>
+                  {type.description && <p>{type.description}</p>}
+                </div>
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
     </main>
   );
 }

@@ -140,8 +140,15 @@ li::before {
     serif;
   min-width: 32px;
 }
-.booking {
-  display: block;
+.booking section {
+  overflow-wrap: anywhere;
+}
+.booking h2 {
+  margin-bottom: 6px;
+}
+.booking section p {
+  margin: 8px 0 0;
+  white-space: pre-wrap;
 }
 .booking h1 {
   font-size: clamp(36px, 5vw, 64px);
@@ -174,4 +181,10 @@ li::before {
     gap: 10px;
     padding-inline: 12px;
   }
+}
+button.action {
+  font: inherit;
+  cursor: pointer;
+  border: 0;
+  margin-top: 18px;
 }

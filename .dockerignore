@@ -3,3 +3,6 @@
 **/dist
 **/generated
 docs
+**/*.sqlite*
+**/*.log
+**/.env*

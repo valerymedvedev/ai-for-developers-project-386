@@ -16,6 +16,7 @@
     "@commitlint/cli": "21.3.0",
     "@commitlint/config-conventional": "21.3.0",
     "@openapitools/openapi-generator-cli": "2.44.1",
+    "@playwright/test": "1.66.0",
     "@typespec/compiler": "1.19.0",
     "@typespec/http": "1.19.0",
     "@typespec/openapi3": "1.19.0",
