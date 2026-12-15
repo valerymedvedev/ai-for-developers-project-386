@@ -3,6 +3,8 @@ import { http, HttpResponse } from "msw";
 import { cleanup, render, fireEvent, screen } from "@testing-library/react";
 import { afterEach, afterAll, beforeAll, expect, it } from "vitest";
 import { App } from "./App";
+import { parseDate } from "./generated/runtime";
+import { formatLocalFullDate } from "./time";
 
 const owner = { name: "Мария", timeZone: "Europe/Moscow" };
 const short = { id: "short", name: "Обсуждение", durationMinutes: 23 };
@@ -65,6 +67,24 @@ it("гость сам выбирает единственный тип и вид
   fireEvent.click(button("09:00"));
   expect(button("09:00").getAttribute("aria-pressed")).toBe("true");
   screen.getByText(/09:00–09:23/);
+});
+it("даты доступности остаются в календарном часовом поясе устройства", async () => {
+  const originalTimeZone = process.env.TZ;
+  process.env.TZ = "Asia/Tokyo";
+  try {
+    expect(formatLocalFullDate(parseDate("2027-01-01"))).toMatch(/1 января/);
+    await open();
+    fireEvent.click(button(/Обсуждение/));
+    await screen.findByText("09:00");
+    expect(button(/^30 декабря/)).toBeDefined();
+    fireEvent.click(button("Следующий месяц"));
+    expect(button(/^1 января/)).toBeDefined();
+    fireEvent.click(button(/^1 января/));
+    await screen.findByRole("heading", { name: /1 января/ });
+  } finally {
+    if (originalTimeZone === undefined) delete process.env.TZ;
+    else process.env.TZ = originalTimeZone;
+  }
 });
 it("при смене типа дата сохраняется, интервал обновляется или сбрасывается", async () => {
   server.use(http.get(endpoint, () => HttpResponse.json({ owner, meetingTypes: [short, long] })));

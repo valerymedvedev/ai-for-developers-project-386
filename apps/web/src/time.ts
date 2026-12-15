@@ -1,7 +1,6 @@
 const clocks = new Map<string, Intl.DateTimeFormat>();
 const fullDates = new Map<string, Intl.DateTimeFormat>();
 const days = new Map<string, Intl.DateTimeFormat>();
-const months = new Map<string, Intl.DateTimeFormat>();
 const dates = new Map<string, Intl.DateTimeFormat>();
 
 function formatter<T extends Intl.DateTimeFormat>(
@@ -42,12 +41,16 @@ export function formatDay(value: Date | number, timeZone: string, locale = "ru-R
   ).format(value);
 }
 
-export function formatMonth(value: Date | number, timeZone: string, locale = "ru") {
-  return formatter(
-    months,
-    timeZone,
-    () => new Intl.DateTimeFormat(locale, { timeZone, month: "long", year: "numeric" }),
-  ).format(value);
+export function formatLocalFullDate(value: Date | number, locale = "ru") {
+  return new Intl.DateTimeFormat(locale, {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(value);
+}
+
+export function formatLocalMonth(value: Date | number, locale = "ru") {
+  return new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" }).format(value);
 }
 
 export function formatCalendarDate(value: Date | number, timeZone: string) {

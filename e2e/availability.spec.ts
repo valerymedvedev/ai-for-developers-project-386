@@ -1,7 +1,7 @@
+import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 
-test.use({ timezoneId: "America/Los_Angeles", viewport: { width: 375, height: 750 } });
-test("гость выбирает московское время на телефоне из другого часового пояса", async ({ page }) => {
+async function guestFlow(page: Page) {
   async function checkWidth() {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       375,
@@ -44,4 +44,11 @@ test("гость выбирает московское время на теле�
   await expect(page.getByText(/17:00–18:00 по Москве/)).toBeVisible();
   await expect(page.getByText("sasha@example.org")).toBeVisible();
   await checkWidth();
-});
+}
+
+for (const timezoneId of ["America/Los_Angeles", "Asia/Tokyo"]) {
+  test.describe(`часовой пояс устройства ${timezoneId}`, () => {
+    test.use({ timezoneId, viewport: { width: 375, height: 750 } });
+    test("гость выбирает московское время на телефоне", async ({ page }) => guestFlow(page));
+  });
+}

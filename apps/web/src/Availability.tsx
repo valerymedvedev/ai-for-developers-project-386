@@ -7,7 +7,13 @@ import {
   type AvailabilityResponse,
 } from "./generated";
 import { ResponseError } from "./generated";
-import { formatCalendarDate, formatFullDate, formatMonth, formatTime } from "./time";
+import {
+  formatCalendarDate,
+  formatFullDate,
+  formatLocalFullDate,
+  formatLocalMonth,
+  formatTime,
+} from "./time";
 
 const api = new AvailabilityApi(new Configuration({ basePath: "" }));
 
@@ -15,12 +21,10 @@ function Month({
   days,
   day,
   onChoose,
-  timeZone,
 }: {
   days: AvailabilityDay[];
   day: AvailabilityDay;
   onChoose: (date: number) => void;
-  timeZone: string;
 }) {
   const [shown, setShown] = useState(day.date);
   const month = shown.getMonth(),
@@ -39,7 +43,7 @@ function Month({
         >
           ‹
         </button>
-        <h2>{formatMonth(shown, timeZone)}</h2>
+        <h2>{formatLocalMonth(shown)}</h2>
         <button
           aria-label="Следующий месяц"
           disabled={last.getMonth() === month}
@@ -62,7 +66,7 @@ function Month({
               style={i === 0 ? { gridColumnStart: offset + 1 } : undefined}
               aria-pressed={item === day}
               aria-label={
-                formatFullDate(date, timeZone) +
+                formatLocalFullDate(date) +
                 (item ? ", свободных стартов " + item.availableCount : "")
               }
               onClick={() => onChoose(+date)}
@@ -195,9 +199,9 @@ export function Availability({
   }
   return (
     <>
-      <Month days={response.days} day={day} onChoose={chooseDate} timeZone={response.timeZone} />
+      <Month days={response.days} day={day} onChoose={chooseDate} />
       <section className="schedule">
-        <h2>{formatFullDate(day.date, response.timeZone)}</h2>
+        <h2>{formatLocalFullDate(day.date)}</h2>
         <p>Московское время</p>
         {notice && <p role="status">{notice}</p>}
         {start && (
